@@ -26,13 +26,19 @@ class YamlWorkflow(ABC):
     def standards(self) -> Yamler:
         pass
 
+    def standards_at(self, target: Path) -> Yamler:
+        """Standards for the project at `target`; override when they depend on it."""
+        _ = target
+
+        return self.standards
+
     def sync(self, target: Path, *, force: bool = False) -> Executable:
         def _() -> ProgramResult:
             path = target / self.path
             path.parent.mkdir(parents=True, exist_ok=True)
             path.touch(exist_ok=True)
 
-            standards = self.standards
+            standards = self.standards_at(target)
             if not force and Yamler.read(path) == standards:
                 return ProgramResult(name=self.name).no_changes()
 
