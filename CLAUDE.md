@@ -30,10 +30,10 @@ Note the README is stale: `codex update` is `poetry update`; standards sync is `
   `codex/infra/workflows/`, not the output files.
 - CI (PRs to `main`): `codex lint --ci` -> `codex test unit --ci` -> `codex test behaviour --ci`.
 - Releases are on demand: publishing a GitHub Release (tag `vX.Y.Z`, e.g. `v0.9.0`) runs
-  `.github/workflows/package.yml`, which sets the version from the tag, builds, publishes to PyPI, then commits
-  "Bump Version" to `main` so `pyproject.toml` matches. Merging to `main` does NOT release. Choose the next
-  version yourself (it must be greater than the last published one); never bump the version or publish by hand.
-  If `main` is branch-protected, the final `sync-version` job's push will fail (the PyPI publish still succeeds).
+  `.github/workflows/package.yml`, which sets the version from the tag, builds and publishes to PyPI. The tag is
+  the single source of truth: `pyproject.toml` keeps the placeholder `0.0.0` and is never bumped. Merging to
+  `main` does NOT release. Choose the next version yourself (it must be greater than the last one on PyPI);
+  never publish by hand. Local/source installs report `0.0.0` for `codex version`.
 - Adding a tool: create a Task implementation, add its config to `get_standards()`, register it in `PyCodex`,
   add a CLI command.
 - Architecture: Task protocol (runs tools, reports results), Device protocol (output sink for reporter),
