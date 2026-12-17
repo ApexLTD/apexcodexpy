@@ -17,7 +17,7 @@ runner.cli()                      codex/runner.py
 Every CLI command has the same shape:
 
 ```python
-Codex.target(Path(path)).ci(on=ci).<action>().report(using=DefaultReporter()).exit(using=typer.Exit)
+Codex.target(Path(path)).ai(on=ai).ci(on=ci).<action>().report(using=reporter_for(ai=ai)).exit(using=typer.Exit)
 ```
 
 ## Core abstractions (`codex/infra/program.py`, `result.py`)
@@ -41,8 +41,21 @@ Codex.target(Path(path)).ci(on=ci).<action>().report(using=DefaultReporter()).ex
   code of the **first failing** child (never a sum: sums wrap modulo 256 and could turn a failure into 0);
   `exit(using=typer.Exit)` raises with that code. `ProgramResult.skip()` makes a skipped, non-failing result.
 - **`Reporter`** protocol (`result.py`: `success_of`, `failure_of`, `skipped_of`, `out`, `error`) is implemented by
-  `DefaultReporter` / `SimpleReporter` in `reporters.py`; new methods must be added to both. They write through a
+  `DefaultReporter` / `SimpleReporter` / `AiReporter` in `reporters.py`; new methods must be added to all three.
+  `TaskResult.report(using)` describes every step (via `describe`, which nested groups use) and then calls
+  `Reporter.summary()` exactly once, so only the top level summarises. `reporter_for(ai=, silent=)` picks the reporter. They write through a
   `_Device` (`TyperDevice` in `typer/device.py`, or `SilentDevice` for `--silent`).
+
+### `--ai` output mode
+
+`--ai` / `CODEX_AI` is an output-only flag for AI agents (no side effects, independent of `--ci`, same exit codes).
+`Codex.ai(on=)` sets `CodexTools.ai`, which makes the command builders add compact tool flags (`ruff check
+--output-format=concise`, `mypy --no-pretty --no-error-summary`, `pytest -q --tb=short --no-header
+--disable-warnings` without `--cov`/`--last-failed`, ...). The CLI layer uses `AiReporter`: one `PASS|FAIL|SKIP
+<name>` line per step, tool output for failed steps only (paths relative to the cwd), one final
+`RESULT: PASS|FAIL (<n> failed, <m> skipped)`. Wired so far: `lint`, `test unit|integration|behaviour`. Rule: every
+command that runs tools should support `--ai` (typer option with `envvar="CODEX_AI"`, `.ai(on=ai)` before `.ci(on=ci)`
+in the chain, `reporter_for(ai=ai)`), and any new tool flag must be verified against `<tool> --help`.
 
 ### Composing commands: the rules
 
@@ -54,7 +67,7 @@ Codex.target(Path(path)).ci(on=ci).<action>().report(using=DefaultReporter()).ex
 4. **Constructing a program tree must not run anything** (no file writes, no `git`, no subprocess). Anything with
    side effects or that reads state goes inside a `LazyExecutable` with a `name`, otherwise it cannot be skipped
    or ordered. `tests/unit/test_service.py::test_building_the_program_does_not_run_anything` guards this.
-5. Every new `Executable` must implement `skip()`; every new reporter method goes into both reporters.
+5. Every new `Executable` must implement `skip()`; every new reporter method goes into every reporter.
 6. Tests: assert command lines as strings (see the `commands()` helper in `test_service.py`) and run/skip
    semantics with fake executables (`test_program.py`). Never call `.exit()`/`.execute()` inside an `assert`
    (the code-quality bot flags it on every PR): compute it into a variable first.

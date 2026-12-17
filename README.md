@@ -88,7 +88,31 @@ codex test behaviour     # behave on tests/features
 
 # CI mode, e.g.
 codex test unit --ci
+
+# AI mode: compact plain output for AI agents (see below)
+codex test unit --ai
 ```
+
+### AI mode (`--ai`)
+
+`--ai` (or `CODEX_AI=1`) is an output-only flag for non-human callers such as AI agents. It has no side effects,
+combines with `--ci`, and never changes exit codes. Currently supported by `codex lint` and
+`codex test unit|integration|behaviour`; other commands will follow.
+
+```sh
+codex lint --ai
+CODEX_AI=1 codex test unit
+```
+
+Output contract:
+
+- one plain line per step: `PASS <name>`, `FAIL <name>` or `SKIP <name>` (no emoji, no colour);
+- the tool output of failed steps only (nothing for passed or skipped steps), with paths relative to the working
+  directory where possible;
+- exactly one final line: `RESULT: PASS` or `RESULT: FAIL (<n> failed, <m> skipped)`.
+
+The tools run with compact flags (e.g. `ruff check --output-format=concise`, `mypy --no-pretty --no-error-summary`,
+`pytest -q --tb=short --no-header --disable-warnings` without coverage or `--last-failed`).
 
 ### 5. Dependencies
 

@@ -2,7 +2,7 @@ from pathlib import Path
 
 import typer
 
-from codex.infra.reporters import DefaultReporter, SimpleReporter
+from codex.infra.reporters import DefaultReporter, SimpleReporter, reporter_for
 from codex.infra.service import Codex, Git
 
 cli = typer.Typer(no_args_is_help=True)
@@ -194,6 +194,12 @@ def _(
         help="Target directory.",
     ),
     *,
+    ai: bool = typer.Option(
+        False,  # noqa: FBT003
+        "--ai",
+        envvar="CODEX_AI",
+        help="Compact plain output for AI agents.",
+    ),
     ci: bool = typer.Option(
         False,  # noqa: FBT003
         "--ci",
@@ -208,9 +214,10 @@ def _(
 ) -> None:
     (
         Codex.target(Path(path))
+        .ai(on=ai)
         .ci(on=ci)
         .lint()
-        .report(using=DefaultReporter().silenced(when=silent))
+        .report(using=reporter_for(ai=ai, silent=silent))
         .exit(using=typer.Exit)
     )
 
