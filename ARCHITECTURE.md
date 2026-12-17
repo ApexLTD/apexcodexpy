@@ -88,4 +88,9 @@ Codex.target(Path(path)).ci(on=ci).<action>().report(using=DefaultReporter()).ex
 - `MultiProgram` is a mutable list inside a frozen dataclass; programs are built then executed once.
 - `Poetry.export().teardown` uses `rm`, which is not available on plain Windows shells.
 - `codex test` with no subcommand runs `run_unit_tests(path="", ci=False)`.
+- Generated workflows depend on the environment `codex sync` runs in: `check_code.yml` pins the *installed* codex
+  version and Python version, and enables the integration/behaviour jobs only if `pytest-docker` / `behave` are
+  installed. To refresh the CI pin after a release, run the released codex (e.g. in a throwaway venv with
+  `apexcodexpy==X.Y.Z` and `behave` installed) as `codex sync --path .`, and check the diff only changes the
+  version/date header and the `codex:` pin (a missing job means a package was missing from that environment).
 - Tests are essentially empty (placeholder samples), so there is no safety net: add unit tests with changes.
