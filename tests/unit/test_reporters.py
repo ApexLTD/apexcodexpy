@@ -162,3 +162,14 @@ def test_lint_and_tests_expose_the_ai_flag_with_its_env_var() -> None:
 
         assert ai.opts == ["--ai"]
         assert ai.envvar == "CODEX_AI"
+
+
+def test_every_tool_running_command_exposes_the_ai_flag() -> None:
+    root = get_command(cli_package.root_cli).commands  # type: ignore[attr-defined]
+    names = ["sync", "install", "lock", "update", "build", "push", "fix"]
+
+    for name in names:
+        ai = next(param for param in root[name].params if param.name == "ai")
+
+        assert ai.opts == ["--ai"]
+        assert ai.envvar == "CODEX_AI"
