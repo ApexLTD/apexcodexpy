@@ -9,7 +9,9 @@ from codex.infra.workflows.ci import CiJob, CiWorkflow
 def test_sync_creates_workflow_file(tmp_path: Path) -> None:
     result = DependabotWorkflow().sync(tmp_path).execute()
 
-    assert result.exit() == 0
+    exit_code = result.exit()
+
+    assert exit_code == 0
     assert (tmp_path / ".github" / "dependabot.yml").exists()
 
 
@@ -18,7 +20,9 @@ def test_sync_is_idempotent(tmp_path: Path) -> None:
 
     second = DependabotWorkflow(disclaimer=False).sync(tmp_path).execute()
 
-    assert second.exit() == 0
+    exit_code = second.exit()
+
+    assert exit_code == 0
     assert getattr(second, "stdout", "") == "Already up to date.\n"
 
 

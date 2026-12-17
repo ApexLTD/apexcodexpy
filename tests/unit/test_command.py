@@ -14,7 +14,11 @@ def test_str_joins_everything() -> None:
 
 
 def test_append_ignores_none() -> None:
-    assert list(Command("tool").append(None)) == ["tool"]
+    command = Command("tool")
+
+    command.append(None)
+
+    assert list(command) == ["tool"]
 
 
 def test_append_keeps_quoted_text_whole() -> None:
