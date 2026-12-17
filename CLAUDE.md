@@ -29,12 +29,11 @@ Note the README is stale: `codex update` is `poetry update`; standards sync is `
 - `.github/workflows/*.yml` are auto-generated ("Do not edit manually"). Change the generators in
   `codex/infra/workflows/`, not the output files.
 - CI (PRs to `main`): `codex lint --ci` -> `codex test unit --ci` -> `codex test behaviour --ci`.
-- Releases are automatic: every push to `main` runs `.github/workflows/package.yml`, which bumps the patch version
-  (`poetry version patch`), builds, publishes to PyPI, and commits "Bump Version" back to `main`. That is why each
-  merged PR is followed by a "Bump Version" commit. Never bump the version or publish manually; for a minor/major
-  bump, change the version in the PR deliberately. Pushes touching only `*.md`, `LICENSE` or
-  `.github/dependabot.yml` are skipped via `paths-ignore` (a push that also touches other files still releases;
-  `[skip ci]` in the squash commit message also skips it). Pull again after merging to pick up the bump commit.
+- Releases are on demand: publishing a GitHub Release (tag `vX.Y.Z`, e.g. `v0.9.0`) runs
+  `.github/workflows/package.yml`, which sets the version from the tag, builds, publishes to PyPI, then commits
+  "Bump Version" to `main` so `pyproject.toml` matches. Merging to `main` does NOT release. Choose the next
+  version yourself (it must be greater than the last published one); never bump the version or publish by hand.
+  If `main` is branch-protected, the final `sync-version` job's push will fail (the PyPI publish still succeeds).
 - Adding a tool: create a Task implementation, add its config to `get_standards()`, register it in `PyCodex`,
   add a CLI command.
 - Architecture: Task protocol (runs tools, reports results), Device protocol (output sink for reporter),

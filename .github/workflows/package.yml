@@ -1,13 +1,9 @@
 name: Package and submit to PyPI
 
 on:
-  push:
-    branches:
-      - main
-    paths-ignore:
-      - "**.md"
-      - LICENSE
-      - .github/dependabot.yml
+  release:
+    types:
+      - published
 
 permissions:
   contents: write
@@ -16,8 +12,10 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout code
+      - name: Checkout release tag
         uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name }}
 
       - name: Set up Python
         uses: actions/setup-python@v6
@@ -28,8 +26,16 @@ jobs:
       - name: Install dependencies
         run: codex install
 
-      - name: Bump using poetry
-        run: poetry version patch
+      - name: Set version from release tag
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          VERSION="${TAG#v}"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Release tag '$TAG' is not a valid version (expected vX.Y.Z)." >&2
+            exit 1
+          fi
+          poetry version "$VERSION"
 
       - name: Build package
         run: poetry build
@@ -37,6 +43,23 @@ jobs:
       - name: Publish package
         run: poetry publish --username __token__ --password ${{ secrets.PYPI_KEY }}
 
+  sync-version:
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Set version from release tag
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          VERSION="${TAG#v}"
+          sed -i -E "0,/^version = \".*\"/s//version = \"$VERSION\"/" pyproject.toml
+
       - uses: stefanzweifel/git-auto-commit-action@v7
         with:
           commit_message: Bump Version
+          branch: main
