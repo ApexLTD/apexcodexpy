@@ -8,7 +8,7 @@ from codex.infra.program import (
     MultiProgram,
 )
 from codex.infra.service import CiCodex, Codex, CodexTools
-from codex.infra.tools import PoetryRun
+from codex.infra.tools import Poetry, PoetryRun
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -82,7 +82,20 @@ def test_integration_exports_requirements_then_cleans_up(tmp_path: Path) -> None
 
     assert "poetry export" in run[1]
     assert "pytest" in run[2]
-    assert run[-1].startswith("rm ")
+
+
+def test_requirements_cleanup_is_portable(tmp_path: Path) -> None:
+    requirements = tmp_path / "requirements.txt"
+    requirements.write_text("x", encoding="utf-8")
+
+    cleanup = Poetry().export(tmp_path).after.execute()
+
+    assert cleanup.exit() == 0
+    assert not requirements.exists()
+
+
+def test_requirements_cleanup_tolerates_missing_file(tmp_path: Path) -> None:
+    assert Poetry().export(tmp_path).after.execute().exit() == 0
 
 
 def test_install_upgrades_tooling_then_installs_dependencies(tmp_path: Path) -> None:
