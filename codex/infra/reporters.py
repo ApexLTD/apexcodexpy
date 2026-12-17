@@ -19,6 +19,9 @@ class SimpleReporter:
     def failure_of(self, name: str) -> None:
         pass
 
+    def skipped_of(self, name: str) -> None:
+        pass
+
     def out(self, message: str) -> None:
         self.device.echo(message)
 
@@ -41,6 +44,9 @@ class DefaultReporter:
 
     def failure_of(self, name: str) -> None:
         self.device.with_red().echo(f"❌ {name} failed!")
+
+    def skipped_of(self, name: str) -> None:
+        self.device.with_yellow().echo(f"⏭️ {name} skipped (an earlier step failed).")
 
     def out(self, message: str) -> None:
         self.device.with_white().echo(message)

@@ -54,7 +54,7 @@ class YamlWorkflow(ABC):
 
             return ProgramResult(name=self.name).workflow_success()
 
-        return LazyExecutable(_)
+        return LazyExecutable(_, name=self.name)
 
     def _utcnow(self) -> str:
         return datetime.now(tz=UTC).replace(microsecond=0).isoformat(sep=" ")

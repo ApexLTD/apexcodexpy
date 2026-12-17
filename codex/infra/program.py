@@ -16,18 +16,24 @@ class ExternalProgram:
 
     name: str = "unknown"
 
+    def skip(self) -> ProgramResult:
+        return ProgramResult(name=self.name.capitalize()).skip()
+
     def execute(self) -> ProgramResult:
-        return replace(
-            ProgramResult(name=self.name.capitalize()).parse(
-                subprocess.run(
-                    list(self.command),
-                    text=True,
-                    encoding="utf-8",
-                    capture_output=True,
-                    check=False,
-                )
-            ),
-        )
+        result = ProgramResult(name=self.name.capitalize())
+
+        try:
+            completed = subprocess.run(
+                list(self.command),
+                text=True,
+                encoding="utf-8",
+                capture_output=True,
+                check=False,
+            )
+        except OSError as error:  # e.g. the tool is not installed
+            return result.fail(message=f"Could not run '{self.command}': {error}\n")
+
+        return replace(result.parse(completed))
 
 
 @dataclass(frozen=True)
@@ -90,10 +96,18 @@ class Executable(Protocol):
     def execute(self) -> TaskResult:
         pass
 
+    def skip(self) -> TaskResult:
+        """Report what would have run, without running it."""
+
 
 @dataclass(frozen=True)
 class LazyExecutable:
     inner: Callable[[], TaskResult]
+
+    name: str = "unknown"
+
+    def skip(self) -> TaskResult:
+        return ProgramResult(name=self.name).skip()
 
     def execute(self) -> TaskResult:
         return self.inner()
@@ -101,6 +115,8 @@ class LazyExecutable:
 
 @dataclass(frozen=True)
 class MultiProgram:
+    """Runs every sub-program, whatever happens to the others."""
+
     sub_programs: MutableSequence[Executable] = field(default_factory=list)
 
     def attach(self, program: Executable, *, when: bool = True) -> MultiProgram:
@@ -109,13 +125,58 @@ class MultiProgram:
 
         return self
 
+    def skip(self) -> TaskResult:
+        return ComboResult([program.skip() for program in self.sub_programs])
+
     def execute(self) -> TaskResult:
         return ComboResult([program.execute() for program in self.sub_programs])
 
 
 @dataclass(frozen=True)
+class SequentialProgram:
+    """
+    Runs sub-programs in order and stops at the first failure.
+
+    Use it when a step only makes sense if the previous ones succeeded. The
+    sub-programs after the failure are reported as skipped.
+    """
+
+    sub_programs: MutableSequence[Executable] = field(default_factory=list)
+
+    def attach(self, program: Executable, *, when: bool = True) -> SequentialProgram:
+        if when:
+            self.sub_programs.append(program)
+
+        return self
+
+    def skip(self) -> TaskResult:
+        return ComboResult([program.skip() for program in self.sub_programs])
+
+    def execute(self) -> TaskResult:
+        results: list[TaskResult] = []
+        failed = False
+
+        for program in self.sub_programs:
+            if failed:
+                results.append(program.skip())
+                continue
+
+            results.append(program.execute())
+            failed = results[-1].exit() != 0
+
+        return ComboResult(results)
+
+
+@dataclass(frozen=True)
 class BoundedProgram:
-    before: MultiProgram = field(init=False, default_factory=MultiProgram)
+    """
+    Setup steps, an action and a teardown.
+
+    Setup stops at its first failure and, in that case, the action is skipped.
+    The teardown always runs, like a ``finally`` block.
+    """
+
+    before: SequentialProgram = field(init=False, default_factory=SequentialProgram)
     action: MultiProgram = field(init=False, default_factory=MultiProgram)
     after: MultiProgram = field(init=False, default_factory=MultiProgram)
 
@@ -134,11 +195,11 @@ class BoundedProgram:
 
         return self
 
+    def skip(self) -> TaskResult:
+        return ComboResult([self.before.skip(), self.action.skip(), self.after.skip()])
+
     def execute(self) -> TaskResult:
-        return (
-            MultiProgram()
-            .attach(self.before)
-            .attach(self.action)
-            .attach(self.after)
-            .execute()
-        )
+        prepared = self.before.execute()
+        acted = self.action.execute() if prepared.exit() == 0 else self.action.skip()
+
+        return ComboResult([prepared, acted, self.after.execute()])

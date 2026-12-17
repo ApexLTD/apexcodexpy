@@ -21,7 +21,9 @@ class ComboResult:
 
     @property
     def _exit_code(self) -> int:
-        return sum(result.exit() for result in self.results)
+        # The code of the first failing step: summing codes could wrap around
+        # to 0 (exit codes are modulo 256) and report a failure as success.
+        return next((code for result in self.results if (code := result.exit())), 0)
 
     def report(self, using: Reporter) -> ComboResult:
         for result in self.results:
@@ -43,6 +45,7 @@ class ProgramResult:
     stdout: str = ""
     stderr: str = ""
     exit_code: int = 0
+    skipped: bool = False
 
     def __int__(self) -> int:
         return self.exit_code
@@ -57,6 +60,9 @@ class ProgramResult:
             stderr=result.stderr or "",
             exit_code=result.returncode,
         )
+
+    def skip(self) -> ProgramResult:
+        return ProgramResult(name=self.name, skipped=True)
 
     def no_changes(self) -> ProgramResult:
         return self.success(message="Already up to date.\n")
@@ -84,6 +90,11 @@ class ProgramResult:
         return self
 
     def report(self, using: Reporter) -> ProgramResult:
+        if self.skipped:
+            using.skipped_of(self.name)
+
+            return self
+
         if self.exit_code == 0:
             using.success_of(self.name)
         else:
@@ -106,6 +117,9 @@ class Reporter(Protocol):
         pass
 
     def failure_of(self, name: str) -> None:
+        pass
+
+    def skipped_of(self, name: str) -> None:
         pass
 
     def out(self, message: str) -> None:
