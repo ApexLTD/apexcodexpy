@@ -33,7 +33,8 @@ Note the README is stale: `codex update` is `poetry update`; standards sync is `
   `.github/workflows/package.yml`, which sets the version from the tag, builds and publishes to PyPI. The tag is
   the single source of truth: `pyproject.toml` keeps the placeholder `0.0.0` and is never bumped. Merging to
   `main` does NOT release. Choose the next version yourself (it must be greater than the last one on PyPI);
-  never publish by hand. Local/source installs report `0.0.0` for `codex version`.
+  never publish by hand. Step-by-step runbook (versioning, notes, verification, failure handling): see
+  [RELEASING.md](RELEASING.md); always get the user's explicit OK before publishing, since PyPI is permanent. Local/source installs report `0.0.0` for `codex version`.
 - Adding a tool: create a Task implementation, add its config to `get_standards()`, register it in `PyCodex`,
   add a CLI command.
 - Architecture: Task protocol (runs tools, reports results), Device protocol (output sink for reporter),
