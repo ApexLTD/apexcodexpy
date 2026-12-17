@@ -32,6 +32,17 @@ for the exact version and notes before creating the release.**
    gh run watch <run-id> --exit-status
    ```
    then confirm the new version on PyPI with the `curl` command above.
+7. Refresh the CI pin (post-release, as its own PR). `.github/workflows/check_code.yml` pins the codex version CI
+   uses, and the pin can only point at a version that is already on PyPI, so this is never part of the release PR.
+   Do it when the release changed standards, lint behaviour or workflow generation (skip for docs-only releases):
+   ```sh
+   python -m venv <scratch-dir>/codex && <scratch-dir>/codex/bin/pip install apexcodexpy==X.Y.Z behave
+   <scratch-dir>/codex/bin/codex sync --path <repo>      # Scripts/ instead of bin/ on Windows
+   git diff                                              # expect only the header and the `codex:` pin
+   ```
+   Then branch, commit and open a PR. Wait a few minutes after publishing first: PyPI's index can lag, and CI fails
+   with "Could not find a version that satisfies the requirement" (rerun the failed job). `behave` must be
+   installed in that environment or the generator drops the `test-behaviour` job; see ARCHITECTURE.md ("Gotchas").
 
 ## If it fails
 
