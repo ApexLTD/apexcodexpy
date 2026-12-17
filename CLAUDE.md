@@ -40,3 +40,8 @@ Note the README is stale: `codex update` is `poetry update`; standards sync is `
 
 Clean `main`; the single placeholder unit test passes. Test coverage is essentially empty, so new work
 should add real tests under `tests/unit`.
+
+## Workflow rules
+
+- Never commit directly to `main`: create a branch first, then open a PR (CI runs on PRs to `main`).
+- `README.md` is stale (see ARCHITECTURE.md "Gotchas"); update it when touching CLI commands.
