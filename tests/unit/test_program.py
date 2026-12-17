@@ -66,7 +66,9 @@ def test_multi_program_runs_everything_after_a_failure() -> None:
 
     assert log == ["a", "b"]
     assert report(result) == ["fail:a", "ok:b"]
-    assert result.exit() == 1
+    exit_code = result.exit()
+
+    assert exit_code == 1
 
 
 def test_sequential_program_stops_at_the_first_failure() -> None:
@@ -83,7 +85,9 @@ def test_sequential_program_stops_at_the_first_failure() -> None:
 
     assert log == ["a", "b"]
     assert report(result) == ["ok:a", "fail:b", "skip:c", "skip:d"]
-    assert result.exit() == 2
+    exit_code = result.exit()
+
+    assert exit_code == 2
 
 
 def test_sequential_program_runs_everything_when_all_succeed() -> None:
@@ -93,7 +97,9 @@ def test_sequential_program_runs_everything_when_all_succeed() -> None:
     result = program.execute()
 
     assert log == ["a", "b"]
-    assert result.exit() == 0
+    exit_code = result.exit()
+
+    assert exit_code == 0
 
 
 def test_sequential_program_skips_nested_groups_by_name() -> None:
@@ -148,7 +154,9 @@ def test_bounded_program_skips_action_when_setup_fails_but_tears_down() -> None:
         "skip:action",
         "ok:cleanup",
     ]
-    assert result.exit() == 1
+    exit_code = result.exit()
+
+    assert exit_code == 1
 
 
 def test_bounded_program_tears_down_after_a_failing_action() -> None:
@@ -163,7 +171,9 @@ def test_bounded_program_tears_down_after_a_failing_action() -> None:
     result = program.execute()
 
     assert log == ["export", "action", "cleanup"]
-    assert result.exit() == 3
+    exit_code = result.exit()
+
+    assert exit_code == 3
 
 
 def test_exit_code_is_the_first_failure_and_never_wraps_to_success() -> None:
@@ -174,15 +184,25 @@ def test_exit_code_is_the_first_failure_and_never_wraps_to_success() -> None:
         ]
     )
 
-    assert result.exit() == 128
+    exit_code = result.exit()
+
+    assert exit_code == 128
 
 
 def test_exit_code_is_zero_when_everything_passed() -> None:
-    assert ComboResult([ProgramResult(name="a"), ProgramResult(name="b")]).exit() == 0
+    result = ComboResult([ProgramResult(name="a"), ProgramResult(name="b")])
+
+    exit_code = result.exit()
+
+    assert exit_code == 0
 
 
 def test_skipped_result_does_not_count_as_a_failure() -> None:
-    assert ProgramResult(name="a").skip().exit() == 0
+    skipped = ProgramResult(name="a").skip()
+
+    exit_code = skipped.exit()
+
+    assert exit_code == 0
 
 
 def test_external_program_can_be_skipped_without_running() -> None:
