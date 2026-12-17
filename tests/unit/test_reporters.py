@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from typer.testing import CliRunner
+from typer.main import get_command
 
 from codex.infra import typer as cli_package
 from codex.infra.program import MultiProgram, SequentialProgram
@@ -138,9 +138,19 @@ def test_reporter_choice() -> None:
 
 
 def test_lint_and_tests_expose_the_ai_flag_with_its_env_var() -> None:
-    for command in (["lint"], ["unit"], ["integration"], ["behaviour"]):
-        cli = cli_package.root_cli if command == ["lint"] else cli_package.testing_cli
-        output = CliRunner().invoke(cli, [*command, "--help"]).output
+    commands = {
+        "lint": get_command(cli_package.root_cli).commands,  # type: ignore[attr-defined]
+        "unit": get_command(cli_package.testing_cli).commands,  # type: ignore[attr-defined]
+    }
+    options = [
+        commands["lint"]["lint"],
+        commands["unit"]["unit"],
+        commands["unit"]["integration"],
+        commands["unit"]["behaviour"],
+    ]
 
-        assert "--ai" in output
-        assert "CODEX_AI" in output
+    for command in options:
+        ai = next(param for param in command.params if param.name == "ai")
+
+        assert ai.opts == ["--ai"]
+        assert ai.envvar == "CODEX_AI"
