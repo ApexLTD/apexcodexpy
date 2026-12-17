@@ -6,7 +6,9 @@ destroying comments (uses `tomlkit`), runs the lint/fix/test toolchain, and gene
 ## Commands
 
 - Run tests: `.venv/Scripts/python -m pytest -q` (testpaths: `tests/unit`)
-- CLI: `codex update [--dry-run]`, `codex lint [--silent|--ci]`, `codex fix`, `codex test unit|behaviour --ci`
+- CLI: `codex sync [--force]`, `codex lint [--silent|--ci]`, `codex fix [--unsafe]`,
+  `codex test unit|integration|behaviour [--ci]`, plus `install`, `lock`, `update` (= `poetry update`), `build`,
+  `push`, `amend`, `version`. All take `--path/-p`.
 - Dev env: Poetry, Python >=3.11, `.venv` in the repo root (Windows: `.venv/Scripts/`)
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the full architecture map (read it before changing code).
@@ -15,13 +17,15 @@ Note the README is stale: `codex update` is `poetry update`; standards sync is `
 ## Layout
 
 - `codex/runner.py`: CLI entry point (`codex.runner:cli`)
-- `codex/infra/service.py`, `program.py`: `PyCodex` class and tasks that tie everything together
-- `codex/infra/tools.py`: wrappers around external tools (ruff, mypy, deptry, pyproject-fmt)
-- `codex/infra/pyproject.py`: non-destructive TOML deep merge and the standards (`get_standards()`)
-- `codex/infra/reporters.py`, `result.py`, `typer/`: output, results, CLI wiring
+- `codex/infra/service.py`: `Codex` / `CiCodex` facades and `CodexTools` (composes every command's program tree)
+- `codex/infra/program.py`: `Command`, `ExternalProgram`, `MultiProgram`, `SequentialProgram`, `BoundedProgram`,
+  `LazyExecutable`
+- `codex/infra/tools.py`: command builders for external tools (poetry, ruff, mypy, deptry, pytest, pyproject-fmt)
+- `codex/infra/pyproject.py`: non-destructive TOML deep merge and the standards (`PyProjectToml.standards`)
+- `codex/infra/reporters.py`, `result.py`, `console.py`, `typer/`: output, results, UTF-8 console, CLI wiring
 - `codex/infra/workflows/` and `yamler.py`: generate `.github/workflows/*` (ruamel-yaml)
 - `setup/action.yml`: composite GitHub Action used by the generated CI workflows
-- `tests/`: `unit/`, `integration/`, `features/` (behave). Currently only placeholder sample tests.
+- `tests/`: `unit/` (real tests), `integration/` and `features/` (behave) are still placeholders.
 
 ## Conventions and gotchas
 
