@@ -149,7 +149,7 @@ ApexCodexPy enforces a strict `ruff.lint.select` list, merged into your own sele
 | pyupgrade               | UP   |
 | pycodestyle (Warnings)  | W    |
 
-Ignored: `PLR0913`, `PLR0917`, `PLR2004`, `TRY003`.
+Ignored: `PLR2004`, `TRY003`.
 
 It also enforces `mypy.strict = true`, coverage settings and `deptry` configuration.
 
