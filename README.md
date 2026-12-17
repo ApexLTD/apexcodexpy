@@ -153,8 +153,9 @@ Ignored: `PLR2004`, `TRY003`.
 
 It also enforces `mypy.strict = true`, coverage settings and `deptry` configuration.
 
-**Known limitation:** `tomlkit` preserves comments in sections the standards do not touch. Tables that receive
-standards (such as `[tool.ruff]` and `[tool.mypy]`) are rewritten, so comments inside them can be lost.
+**Comments:** `tomlkit` keeps your comments and formatting, including inside tables that receive standards (such as
+`[tool.ruff]`). For unusual layouts that `tomlkit` cannot edit in place without risk (for example dotted keys),
+the merge falls back to a safe rewrite of the affected tables, which can drop comments inside them.
 
 ## 👨‍💻 For Developers: How it Works
 

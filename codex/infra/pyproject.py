@@ -13,6 +13,8 @@ import tomlkit
 from codex.infra.result import ProgramResult
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from codex.infra.program import Executable
 
 _TomlLeaf = str | bool | None
@@ -174,17 +176,73 @@ def deep_merge(source: _TomlMapping, destination: _TomlMapping) -> _TomlMapping:
     the destination. Performs a deep merge such that nested dictionaries or
     arrays are combined intelligently.
 
-    The function identifies the type of each key-value pair in the `source`
-    and `destination` mappings and determines how to merge them based on
-    their data types, supporting nested dictionaries and TOML data
-    structures.
+    The merge is first applied in place on a deep copy of `destination`, so
+    that tomlkit containers keep their trivia (comments, blank lines) wherever
+    the standards do not replace a value. tomlkit can mis-serialize some
+    layouts when edited in place (for example dotted keys), so the result is
+    only returned when it holds exactly the data of the plain merge; otherwise
+    the plain merge is returned, which is always correct but drops comments
+    inside the tables it merges.
 
     :param source: The source mapping to merge into the destination.
-    :param destination: The destination mapping that will be updated with the
-        data from `source`.
+    :param destination: The destination mapping the data from `source` is
+        merged into. It is never modified.
     :return: A new mapping that represents the merged result of `source`
         and `destination`.
     """
+    plain = _merge_plain(source, destination)
+
+    try:
+        preserved = copy.deepcopy(destination)
+        _merge_into(source, lambda: preserved)
+
+        if _data_of(preserved) == _data_of(plain):
+            return preserved
+    except (IndexError, KeyError, TypeError, ValueError, AttributeError):
+        pass  # tomlkit could not edit this layout in place.
+
+    return plain
+
+
+def _data_of(mapping: _TomlMapping) -> Any:
+    return tomlkit.parse(tomlkit.dumps(mapping)).unwrap()
+
+
+def _merge_into(source: _TomlMapping, resolve: Callable[[], Any]) -> None:
+    # tomlkit proxies for out-of-order tables go stale once a key is deleted,
+    # so the target is looked up again from its parent for every key.
+    for key, updates in source.items():
+        target = resolve()
+
+        match updates:
+            case dict():  # Merge recursively
+                if key not in target:
+                    target[key] = {}
+
+                assert isinstance(target[key], dict), f"Expected dict: {key}"
+
+                _merge_into(updates, lambda target=target, key=key: target[key])  # type: ignore[misc]
+            case list():  # Combine as TOML array
+                as_is = target.get(key, [])
+                assert isinstance(as_is, list), f"Expected list, got {as_is}"
+
+                target[key] = _combined(updates, as_is)
+            case None:  # Erase key
+                with suppress(KeyError):
+                    del target[key]
+            case _:
+                target[key] = updates
+
+
+def _combined(updates: list[_TomlLeaf], as_is: list[_TomlLeaf]) -> Any:
+    combo = tomlkit.array()
+    combo.extend(copy.deepcopy(sorted(set(updates + as_is))))
+    combo.multiline(multiline=True)
+
+    return combo
+
+
+def _merge_plain(source: _TomlMapping, destination: _TomlMapping) -> _TomlMapping:
     result = {**destination}
 
     for key, updates in source.items():
@@ -193,16 +251,12 @@ def deep_merge(source: _TomlMapping, destination: _TomlMapping) -> _TomlMapping:
                 as_id = result.get(key, {})
                 assert isinstance(as_id, dict), f"Expected dict, got {as_id}"
 
-                result[key] = deep_merge(updates, as_id)
+                result[key] = _merge_plain(updates, as_id)
             case list():  # Combine as TOML array
                 as_is = result.get(key, [])
                 assert isinstance(as_is, list), f"Expected list, got {as_is}"
 
-                combo = tomlkit.array()
-                combo.extend(copy.deepcopy(sorted(set(updates + as_is))))
-                combo.multiline(multiline=True)
-
-                result[key] = combo
+                result[key] = _combined(updates, as_is)
             case None:  # Erase key
                 with suppress(KeyError):
                     del result[key]

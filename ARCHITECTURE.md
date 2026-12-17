@@ -56,7 +56,11 @@ Codex.target(Path(path)).ci(on=ci).<action>().report(using=DefaultReporter()).ex
 - `PyProjectToml.standards` is the gold-standard config (mypy, ruff select/ignore, coverage, deptry).
   **Edit here to change enforced rules.**
 - `deep_merge(source=standards, destination=current)`: dicts merge recursively; lists are union-ed, sorted and written
-  as multiline arrays; `None` in standards deletes the key; any other value overwrites. `tomlkit` preserves comments.
+  as multiline arrays; `None` in standards deletes the key; any other value overwrites. It first edits a deep copy of
+  the tomlkit document in place (keeps all comments), and only returns that if its data equals the plain merge
+  (`_merge_plain`); otherwise it falls back to the plain merge (correct, but drops comments inside merged tables).
+  Gotcha: tomlkit proxies for out-of-order tables go stale after a deletion, hence `_merge_into` re-resolves its
+  target from the parent for every key. Dotted keys currently take the fallback path.
 - `PyProjectFile.is_outdated()` compares current vs merged document; `sync()` writes only when different.
 
 ## Workflows (`codex/infra/workflows/`, `yamler.py`)

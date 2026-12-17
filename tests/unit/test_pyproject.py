@@ -66,16 +66,68 @@ def test_tomler_merge_keeps_comments_in_untouched_tables() -> None:
     assert "# own line" in merged.dumps()
 
 
-@pytest.mark.xfail(
-    reason="deep_merge copies merged tables into plain dicts, dropping their comments",
-    strict=True,
-)
 def test_tomler_merge_keeps_comments_in_merged_tables() -> None:
     document = tomlkit.parse("[tool.mypy]\n# keep me\nstrict = false\n")
 
     merged = Tomler(document).update_with({"tool": {"mypy": {"strict": True}}})
 
     assert "# keep me" in merged.dumps()
+
+
+def test_merge_keeps_every_kind_of_comment() -> None:
+    document = tomlkit.parse(
+        "# top\n"
+        "[tool.ruff]\n"
+        "# own line\n"
+        "line-length = 100  # inline\n"
+        "[tool.ruff.lint]\n"
+        'select = ["E", "Z"]  # array\n'
+    )
+    standards: dict[str, Any] = {
+        "tool": {"ruff": {"lint": {"select": ["A"]}}, "mypy": {"strict": True}}
+    }
+
+    merged = Tomler(document).update_with(standards).dumps()
+
+    for comment in ("# top", "# own line", "# inline", "# array"):
+        assert comment in merged
+
+
+def test_merge_result_is_stable_when_applied_twice() -> None:
+    standards = PyProjectToml().standards
+    once = Tomler(tomlkit.parse("[project]\nname = 'x'\n")).update_with(standards)
+
+    twice = Tomler(tomlkit.parse(once.dumps())).update_with(standards)
+
+    assert twice.dumps() == once.dumps()
+
+
+def test_merge_handles_out_of_order_tables_with_deletions() -> None:
+    text = (
+        "[tool.ruff.lint.mccabe]\n"
+        "max-complexity = 5\n"
+        "[tool.ruff.lint]\n"
+        'select = ["E"]  # keep\n'
+    )
+
+    merged = Tomler(tomlkit.parse(text)).update_with(PyProjectToml().standards)
+
+    data = tomlkit.parse(merged.dumps())
+    lint = data["tool"]["ruff"]["lint"]
+    assert "mccabe" not in lint
+    assert "E" in lint["select"]
+    assert "# keep" in merged.dumps()
+
+
+def test_merge_keeps_dotted_keys_valid() -> None:
+    text = "[tool]\nruff.line-length = 90\n"
+
+    merged = Tomler(tomlkit.parse(text)).update_with(PyProjectToml().standards)
+
+    data = tomlkit.parse(merged.dumps()).unwrap()
+    assert data["tool"]["ruff"]["line-length"] == 90
+    assert "A" in data["tool"]["ruff"]["lint"]["select"]
+    assert "ruff" not in data
 
 
 def test_tomler_hash_changes_with_content() -> None:
