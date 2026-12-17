@@ -32,7 +32,9 @@ Note the README is stale: `codex update` is `poetry update`; standards sync is `
 - Releases are automatic: every push to `main` runs `.github/workflows/package.yml`, which bumps the patch version
   (`poetry version patch`), builds, publishes to PyPI, and commits "Bump Version" back to `main`. That is why each
   merged PR is followed by a "Bump Version" commit. Never bump the version or publish manually; for a minor/major
-  bump, change the version in the PR deliberately. Pull again after merging to pick up the bump commit.
+  bump, change the version in the PR deliberately. Pushes touching only `*.md`, `LICENSE` or
+  `.github/dependabot.yml` are skipped via `paths-ignore` (a push that also touches other files still releases;
+  `[skip ci]` in the squash commit message also skips it). Pull again after merging to pick up the bump commit.
 - Adding a tool: create a Task implementation, add its config to `get_standards()`, register it in `PyCodex`,
   add a CLI command.
 - Architecture: Task protocol (runs tools, reports results), Device protocol (output sink for reporter),
