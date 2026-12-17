@@ -42,24 +42,3 @@ jobs:
 
       - name: Publish package
         run: poetry publish --username __token__ --password ${{ secrets.PYPI_KEY }}
-
-  sync-version:
-    needs: publish
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout main
-        uses: actions/checkout@v7
-        with:
-          ref: main
-
-      - name: Set version from release tag
-        env:
-          TAG: ${{ github.event.release.tag_name }}
-        run: |
-          VERSION="${TAG#v}"
-          sed -i -E "0,/^version = \".*\"/s//version = \"$VERSION\"/" pyproject.toml
-
-      - uses: stefanzweifel/git-auto-commit-action@v7
-        with:
-          commit_message: Bump Version
-          branch: main
