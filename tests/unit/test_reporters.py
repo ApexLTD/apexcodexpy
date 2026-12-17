@@ -4,7 +4,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from codex.infra import typer  # noqa: F401  (import order: breaks a circular import)
+from typer.testing import CliRunner
+
+from codex.infra import typer as cli_package
 from codex.infra.program import MultiProgram, SequentialProgram
 from codex.infra.reporters import AiReporter, DefaultReporter, reporter_for
 from codex.infra.result import ComboResult, ProgramResult
@@ -124,11 +126,21 @@ def test_ai_reporter_does_not_change_the_exit_code() -> None:
     result = ComboResult([Fake("A").execute(), Fake("B", code=3).execute()])
 
     ai_lines(result)
+    exit_code = result.exit()
 
-    assert result.exit() == 3
+    assert exit_code == 3
 
 
 def test_reporter_choice() -> None:
     assert isinstance(reporter_for(ai=True), AiReporter)
     assert isinstance(reporter_for(ai=False), DefaultReporter)
     assert not isinstance(reporter_for(ai=True, silent=True), AiReporter)
+
+
+def test_lint_and_tests_expose_the_ai_flag_with_its_env_var() -> None:
+    for command in (["lint"], ["unit"], ["integration"], ["behaviour"]):
+        cli = cli_package.root_cli if command == ["lint"] else cli_package.testing_cli
+        output = CliRunner().invoke(cli, [*command, "--help"]).output
+
+        assert "--ai" in output
+        assert "CODEX_AI" in output
