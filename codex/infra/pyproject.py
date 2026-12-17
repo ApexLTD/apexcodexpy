@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 import tomlkit
 
+from codex.infra.program import LazyExecutable
 from codex.infra.result import ProgramResult
 
 if TYPE_CHECKING:
@@ -27,17 +28,22 @@ class PyProjectToml:
     path: Path = Path("pyproject.toml")
 
     def sync(self, target: Path) -> Executable:
-        pyproject = PyProjectFile(target / self.path, standards=self.standards)
+        def _() -> ProgramResult:
+            pyproject = PyProjectFile(target / self.path, standards=self.standards)
 
-        if not pyproject.exists():
-            return ProgramResult(name=self.name).fail(message=f"{self.name} not found.")
+            if not pyproject.exists():
+                return ProgramResult(name=self.name).fail(
+                    message=f"{self.name} not found."
+                )
 
-        if not pyproject.is_outdated():
-            return ProgramResult(name=self.name).no_changes()
+            if not pyproject.is_outdated():
+                return ProgramResult(name=self.name).no_changes()
 
-        pyproject.sync()
+            pyproject.sync()
 
-        return ProgramResult(name=self.name).workflow_success()
+            return ProgramResult(name=self.name).workflow_success()
+
+        return LazyExecutable(_, name=self.name)
 
     @property
     def standards(self) -> _TomlMapping:

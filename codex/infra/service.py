@@ -4,7 +4,14 @@ from dataclasses import dataclass
 from time import time
 from typing import TYPE_CHECKING
 
-from codex.infra.program import Command, Executable, ExternalProgram, MultiProgram
+from codex.infra.program import (
+    Command,
+    Executable,
+    ExternalProgram,
+    LazyExecutable,
+    MultiProgram,
+    SequentialProgram,
+)
 from codex.infra.pyproject import PyProjectToml
 from codex.infra.result import ProgramResult, TaskResult
 from codex.infra.tools import (
@@ -99,7 +106,7 @@ class CiCodex:
 
     def lint(self) -> TaskResult:
         return (
-            MultiProgram()
+            SequentialProgram()
             .attach(self.tools.install())
             .attach(self.tools.lint())
             .execute()
@@ -107,7 +114,7 @@ class CiCodex:
 
     def unit(self) -> TaskResult:
         return (
-            MultiProgram()
+            SequentialProgram()
             .attach(self.tools.install())
             .attach(self.tools.unit(in_ci=True))
             .execute()
@@ -115,7 +122,7 @@ class CiCodex:
 
     def integration(self) -> TaskResult:
         return (
-            MultiProgram()
+            SequentialProgram()
             .attach(self.tools.install())
             .attach(self.tools.integration())
             .execute()
@@ -123,7 +130,7 @@ class CiCodex:
 
     def behaviour(self) -> TaskResult:
         return (
-            MultiProgram()
+            SequentialProgram()
             .attach(self.tools.install())
             .attach(self.tools.behaviour(in_ci=True))
             .execute()
@@ -153,7 +160,7 @@ class CodexTools:
 
     def install(self) -> Executable:
         return (
-            MultiProgram()
+            SequentialProgram()
             .attach(
                 ExternalProgram(
                     name="tools",
@@ -284,16 +291,19 @@ class CodexTools:
             Poetry()
             .export(self.target)
             .attach(
-                ExternalProgram(
+                LazyExecutable(
+                    lambda: ExternalProgram(
+                        name="build",
+                        command=(
+                            Command("docker build")
+                            .flag(tag=True)
+                            .append(tag.lower())
+                            .flag(build_arg=True)
+                            .with_a(RELEASE=Git().revision() or str(int(time())))
+                            .append(self.target)
+                        ),
+                    ).execute(),
                     name="build",
-                    command=(
-                        Command("docker build")
-                        .flag(tag=True)
-                        .append(tag.lower())
-                        .flag(build_arg=True)
-                        .with_a(RELEASE=Git().revision() or str(int(time())))
-                        .append(self.target)
-                    ),
                 )
             )
         )
@@ -310,7 +320,7 @@ class CodexTools:
         remote_tag = f"{registry}/{organization.lower()}/{local_tag}"
 
         return (
-            MultiProgram()
+            SequentialProgram()
             .attach(
                 ExternalProgram(
                     name="tag",

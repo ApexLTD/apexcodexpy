@@ -93,6 +93,9 @@ class PoetryRun:
 
         return self
 
+    def skip(self) -> TaskResult:
+        return self.program.skip()
+
     def execute(self) -> TaskResult:
         return self.program.execute()
 

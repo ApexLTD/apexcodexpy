@@ -6,19 +6,23 @@ from codex.infra.program import (
     BoundedProgram,
     ExternalProgram,
     MultiProgram,
+    SequentialProgram,
 )
-from codex.infra.service import CiCodex, Codex, CodexTools
+from codex.infra.result import ProgramResult
+from codex.infra.service import CiCodex, Codex, CodexTools, Git
 from codex.infra.tools import Poetry, PoetryRun
 
 if TYPE_CHECKING:
     from pathlib import Path
+
+    import pytest
 
 
 def commands(program: object) -> list[str]:
     """Flatten an executable tree into the command lines it would run."""
     if isinstance(program, ExternalProgram):
         return [str(program.command)]
-    if isinstance(program, MultiProgram):
+    if isinstance(program, MultiProgram | SequentialProgram):
         return [c for sub in program.sub_programs for c in commands(sub)]
     if isinstance(program, BoundedProgram):
         return [
@@ -108,12 +112,42 @@ def test_install_upgrades_tooling_then_installs_dependencies(tmp_path: Path) -> 
     ]
 
 
-def test_build_lowercases_the_tag(tmp_path: Path) -> None:
-    run = commands(CodexTools(tmp_path).build("My-App:Latest"))
+def test_build_lowercases_the_tag(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ran: list[str] = []
 
-    build = next(c for c in run if c.startswith("docker build"))
+    def record(self: ExternalProgram) -> ProgramResult:
+        ran.append(str(self.command))
 
+        return ProgramResult(name=self.name)
+
+    monkeypatch.setattr(ExternalProgram, "execute", record)
+    monkeypatch.setattr(Git, "revision", lambda *_, **__: "abc1234")
+
+    CodexTools(tmp_path).build("My-App:Latest").execute()
+
+    build = next(c for c in ran if c.startswith("docker build"))
     assert "my-app:latest" in build
+    assert "RELEASE=abc1234" in build
+
+
+def test_building_the_program_does_not_run_anything(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pyproject = tmp_path / "pyproject.toml"
+    pyproject.write_text("[project]\nname = 'x'\n", encoding="utf-8")
+
+    def fail(*_: object, **__: object) -> str:
+        message = "must not run while building the program"
+        raise AssertionError(message)
+
+    monkeypatch.setattr(Git, "revision", fail)
+
+    CodexTools(tmp_path).build("app:1")
+    CodexTools(tmp_path).fix()
+
+    assert pyproject.read_text(encoding="utf-8") == "[project]\nname = 'x'\n"
 
 
 def test_push_tags_logs_in_and_pushes(tmp_path: Path) -> None:
@@ -135,7 +169,7 @@ def test_push_tags_logs_in_and_pushes(tmp_path: Path) -> None:
 def test_ci_lint_installs_before_linting(tmp_path: Path) -> None:
     tools = CodexTools(tmp_path)
 
-    run = commands(MultiProgram().attach(tools.install()).attach(tools.lint()))
+    run = commands(SequentialProgram().attach(tools.install()).attach(tools.lint()))
 
     assert run[0].startswith("python -m pip install")
     assert run[1] == "poetry install"
@@ -157,3 +191,23 @@ def test_sync_skips_build_workflow_without_dockerfile(tmp_path: Path) -> None:
     assert exit_code == 0
     assert (tmp_path / ".github" / "dependabot.yml").exists()
     assert not (tmp_path / ".github" / "workflows" / "build_code.yml").exists()
+
+
+def test_dependent_steps_stop_on_failure_and_independent_ones_do_not(
+    tmp_path: Path,
+) -> None:
+    tools = CodexTools(tmp_path)
+
+    assert isinstance(tools.install(), SequentialProgram)
+    assert isinstance(
+        tools.push(
+            tag="a",
+            registry="r",
+            organization="o",
+            token="t",
+            actor="me",
+        ),
+        SequentialProgram,
+    )
+    assert isinstance(tools.lint().program, MultiProgram)  # type: ignore[attr-defined]
+    assert isinstance(tools.sync(force=False), MultiProgram)
