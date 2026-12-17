@@ -10,8 +10,10 @@ from codex.infra.program import (
     BoundedProgram,
     Command,
     ExternalProgram,
+    LazyExecutable,
     MultiProgram,
 )
+from codex.infra.result import ProgramResult
 
 if TYPE_CHECKING:
     from codex.infra.result import TaskResult
@@ -66,12 +68,15 @@ class Poetry:
                 )
             )
             .teardown(
-                ExternalProgram(
-                    name="teardown",
-                    command=Command("rm").append(target / "requirements.txt"),
-                )
+                LazyExecutable(lambda: _remove(target / "requirements.txt", "teardown"))
             )
         )
+
+
+def _remove(path: Path, name: str) -> ProgramResult:
+    path.unlink(missing_ok=True)
+
+    return ProgramResult(name=name)
 
 
 @dataclass(frozen=True)
