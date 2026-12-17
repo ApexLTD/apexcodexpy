@@ -151,6 +151,18 @@ class Pytest:
     def on(cls, target: Path) -> Pytest:
         return cls(target) if target.resolve() != Path.cwd() else cls()
 
+    @classmethod
+    def unit(cls, target: Path) -> Pytest:
+        """Only tests/unit; in the current directory the project's testpaths apply."""
+        return (
+            cls() if target.resolve() == Path.cwd() else cls(target / "tests" / "unit")
+        )
+
+    @classmethod
+    def integration(cls, target: Path) -> Pytest:
+        """Always tests/integration, even when it is the current directory."""
+        return cls(target / "tests" / "integration")
+
     def run(self) -> Command:
         return Command("pytest").append(self.target)
 

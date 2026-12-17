@@ -247,7 +247,7 @@ class CodexTools:
             ExternalProgram(
                 name="test",
                 command=(
-                    Pytest.on(self.target)
+                    Pytest.unit(self.target)
                     .run()
                     .flag(cov=not in_ci or None)
                     .flag(last_failed=not in_ci or None)
@@ -280,7 +280,7 @@ class CodexTools:
                 PoetryRun().attach(
                     ExternalProgram(
                         name="test",
-                        command=Pytest.on(self.target / "tests" / "integration").run(),
+                        command=Pytest.integration(self.target).run(),
                     )
                 )
             )
