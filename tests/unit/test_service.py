@@ -211,3 +211,33 @@ def test_dependent_steps_stop_on_failure_and_independent_ones_do_not(
     )
     assert isinstance(tools.lint().program, MultiProgram)  # type: ignore[attr-defined]
     assert isinstance(tools.sync(force=False), MultiProgram)
+
+
+def test_unit_tests_run_only_the_unit_suite_of_another_target(tmp_path: Path) -> None:
+    run = commands(CodexTools(tmp_path).unit())
+
+    assert f"pytest {tmp_path / 'tests' / 'unit'} " in run[0]
+
+
+def test_unit_tests_of_the_current_directory_use_the_project_testpaths(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+
+    local = commands(CodexTools(tmp_path).unit())
+    ci = commands(CodexTools(tmp_path).unit(in_ci=True))
+
+    assert local[0] == "poetry run pytest --cov --last-failed"
+    assert ci[0] == "poetry run pytest"
+
+
+def test_integration_tests_run_only_the_integration_suite(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    expected = str(tmp_path / "tests" / "integration")
+    elsewhere = commands(CodexTools(tmp_path).integration())
+    monkeypatch.chdir(tmp_path)
+    here = commands(CodexTools(tmp_path).integration())
+
+    assert expected in elsewhere[-1]
+    assert expected in here[-1]
