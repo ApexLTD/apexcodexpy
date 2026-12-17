@@ -66,7 +66,9 @@ def ai_lines(result: TaskResult, root: Path | None = None) -> list[str]:
 def test_all_passing_steps_give_plain_lines_and_no_detail() -> None:
     result = MultiProgram().attach(Fake("A", stdout="noisy")).attach(Fake("B"))
 
-    assert ai_lines(result.execute()) == ["PASS A", "PASS B", "RESULT: PASS"]
+    lines = ai_lines(result.execute())
+
+    assert lines == ["PASS A", "PASS B", "RESULT: PASS"]
 
 
 def test_detail_is_printed_for_failed_steps_only() -> None:
@@ -77,7 +79,9 @@ def test_detail_is_printed_for_failed_steps_only() -> None:
         .attach(Fake("C", stdout="fine too"))
     )
 
-    assert ai_lines(result.execute()) == [
+    lines = ai_lines(result.execute())
+
+    assert lines == [
         "PASS A",
         "FAIL B",
         "bad",
@@ -90,7 +94,9 @@ def test_detail_is_printed_for_failed_steps_only() -> None:
 def test_skipped_steps_are_named_counted_and_silent() -> None:
     result = SequentialProgram().attach(Fake("A", code=1)).attach(Fake("B"))
 
-    assert ai_lines(result.execute()) == [
+    lines = ai_lines(result.execute())
+
+    assert lines == [
         "FAIL A",
         "SKIP B",
         "RESULT: FAIL (1 failed, 1 skipped)",
@@ -119,7 +125,9 @@ def test_paths_under_the_working_directory_are_relative(tmp_path: Path) -> None:
     message = f"{tmp_path}{'/' if '/' in str(tmp_path) else chr(92)}pkg.py:1: bad"
     result = Fake("A", code=1, stdout=message).execute()
 
-    assert ai_lines(result, root=tmp_path)[1] == "pkg.py:1: bad"
+    lines = ai_lines(result, root=tmp_path)
+
+    assert lines[1] == "pkg.py:1: bad"
 
 
 def test_ai_reporter_does_not_change_the_exit_code() -> None:
