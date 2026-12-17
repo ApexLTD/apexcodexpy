@@ -35,15 +35,18 @@ Note the README is stale: `codex update` is `poetry update`; standards sync is `
   `main` does NOT release. Choose the next version yourself (it must be greater than the last one on PyPI);
   never publish by hand. Step-by-step runbook (versioning, notes, verification, failure handling): see
   [RELEASING.md](RELEASING.md); always get the user's explicit OK before publishing, since PyPI is permanent. Local/source installs report `0.0.0` for `codex version`.
-- Adding a tool: create a Task implementation, add its config to `get_standards()`, register it in `PyCodex`,
-  add a CLI command.
-- Architecture: Task protocol (runs tools, reports results), Device protocol (output sink for reporter),
-  Reporter (standard output format).
+- Adding a tool or command: add a `Command` builder in `tools.py`, compose it in `CodexTools` (and a `CiCodex`
+  variant if CI needs an install step first), expose it through a `Codex` method and a typer command in
+  `typer/root.py` or `testing.py`. Follow the "Composing commands: the rules" in
+  [ARCHITECTURE.md](ARCHITECTURE.md): independent checks run in `MultiProgram`, dependent steps in
+  `SequentialProgram`, cleanup in `BoundedProgram.teardown`, no side effects while building the tree, exit code =
+  first failing step.
+- Architecture overview: [ARCHITECTURE.md](ARCHITECTURE.md).
 
-## State at last scan (v0.8.6)
+## Testing
 
-Clean `main`; the single placeholder unit test passes. Test coverage is essentially empty, so new work
-should add real tests under `tests/unit`.
+`.venv/Scripts/python -m pytest tests/unit -q`. Lint tools: `ruff format`, `ruff check`, `mypy` from `.venv/Scripts`
+(set `PYTHONUTF8=1` on Windows). New work should add tests under `tests/unit` (with a regression test for fixes).
 
 ## Workflow rules
 

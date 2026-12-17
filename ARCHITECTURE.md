@@ -25,17 +25,39 @@ Codex.target(Path(path)).ci(on=ci).<action>().report(using=DefaultReporter()).ex
 - **`Command`**: fluent argv builder. `append` splits plain strings on whitespace (strings starting with `'` are kept
   whole); `with_a`/`and_a(name=value)` add `--name=value`; `flag(name=True|False|None)` adds `--name`, `--no-name`
   or nothing. It is mutable internally even though the dataclass is frozen, and `flag`/`append` return `self`.
-- **`Executable`** protocol: `execute() -> TaskResult`. Nothing runs until `execute()` is called.
-  - `ExternalProgram(name, command)`: runs a subprocess, returns `ProgramResult` (stdout, stderr, exit code).
-  - `MultiProgram`: runs sub-programs in order, returns `ComboResult`. It does NOT stop on first failure.
+- **`Executable`** protocol: `execute() -> TaskResult` and `skip() -> TaskResult` (the same shape as `execute`, but
+  nothing runs: every step is reported as skipped). Nothing runs until `execute()` is called.
+  - `ExternalProgram(name, command)`: runs a subprocess, returns `ProgramResult` (stdout, stderr, exit code). A tool
+    that cannot be started (not installed) is a normal failed step, not an exception.
+  - `MultiProgram`: runs **every** sub-program in order and reports all of them, whatever happens to the others.
     `attach(program, when=...)` is the conditional hook.
-  - `BoundedProgram`: setup / action / teardown (used by `Poetry.export`: export requirements.txt, run, delete it).
-  - `LazyExecutable`: defers work (used by workflow sync so file IO happens at execute time).
+  - `SequentialProgram`: runs sub-programs in order and **stops at the first failure**; the rest are reported as
+    skipped (`skip()` also names the steps of nested groups).
+  - `BoundedProgram`: setup (a `SequentialProgram`) / action / teardown. If setup fails the action is skipped; the
+    teardown **always** runs, like `finally` (used by `Poetry.export`: export requirements.txt, run, delete it).
+  - `LazyExecutable(inner, name=...)`: defers work until `execute()` (workflow sync, pyproject sync, docker build).
   - `PoetryRun`, in `tools.py`: wraps each attached `ExternalProgram` in `poetry run ...`.
-- **`TaskResult`** protocol: `report(using: Reporter)` and `exit(using=None)`. `ComboResult.exit` sums the exit
-  codes of its children; `exit(using=typer.Exit)` raises with that code.
-- **`Reporter`** protocol (`result.py`) is implemented by `DefaultReporter` / `SimpleReporter` in `reporters.py`. They write
-  through a `_Device` (`TyperDevice` in `typer/device.py`, or `SilentDevice` for `--silent`).
+- **`TaskResult`** protocol: `report(using: Reporter)` and `exit(using=None)`. `ComboResult.exit` returns the exit
+  code of the **first failing** child (never a sum: sums wrap modulo 256 and could turn a failure into 0);
+  `exit(using=typer.Exit)` raises with that code. `ProgramResult.skip()` makes a skipped, non-failing result.
+- **`Reporter`** protocol (`result.py`: `success_of`, `failure_of`, `skipped_of`, `out`, `error`) is implemented by
+  `DefaultReporter` / `SimpleReporter` in `reporters.py`; new methods must be added to both. They write through a
+  `_Device` (`TyperDevice` in `typer/device.py`, or `SilentDevice` for `--silent`).
+
+### Composing commands: the rules
+
+1. **Independent checks -> `MultiProgram`.** The user wants every tool's output in one run (`lint`, `fix`, `sync`).
+2. **Steps that depend on earlier ones -> `SequentialProgram`** (`install`, `push`: tag -> login -> push, and every
+   CI "install, then tool" pair). Do not run a step whose prerequisite failed (e.g. never `docker push` after a
+   failed login).
+3. **Cleanup goes in `BoundedProgram.teardown`**, never at the end of a sequence, so it runs after failures too.
+4. **Constructing a program tree must not run anything** (no file writes, no `git`, no subprocess). Anything with
+   side effects or that reads state goes inside a `LazyExecutable` with a `name`, otherwise it cannot be skipped
+   or ordered. `tests/unit/test_service.py::test_building_the_program_does_not_run_anything` guards this.
+5. Every new `Executable` must implement `skip()`; every new reporter method goes into both reporters.
+6. Tests: assert command lines as strings (see the `commands()` helper in `test_service.py`) and run/skip
+   semantics with fake executables (`test_program.py`). Never call `.exit()`/`.execute()` inside an `assert`
+   (the code-quality bot flags it on every PR): compute it into a variable first.
 
 ## Services (`codex/infra/service.py`)
 
@@ -85,12 +107,16 @@ Codex.target(Path(path)).ci(on=ci).<action>().report(using=DefaultReporter()).ex
 
 - The README is out of date: `codex update` is `poetry update`, and standards syncing is `codex sync [--force]`
   (also run as part of `codex fix`). `amend`, `install`, `lock`, `build`, `push`, `version` also exist.
-- `MultiProgram` is a mutable list inside a frozen dataclass; programs are built then executed once.
-- `Poetry.export().teardown` uses `rm`, which is not available on plain Windows shells.
+- `MultiProgram`/`SequentialProgram` hold a mutable list inside a frozen dataclass; programs are built then
+  executed once.
+- On Windows, set `PYTHONUTF8=1` when running linters directly; the CLI switches its own output to UTF-8
+  (`codex/infra/console.py`, called from `runner.cli`).
 - `codex test` with no subcommand runs `run_unit_tests(path="", ci=False)`.
 - Generated workflows depend on the environment `codex sync` runs in: `check_code.yml` pins the *installed* codex
   version and Python version, and enables the integration/behaviour jobs only if `pytest-docker` / `behave` are
   installed. To refresh the CI pin after a release, run the released codex (e.g. in a throwaway venv with
   `apexcodexpy==X.Y.Z` and `behave` installed) as `codex sync --path .`, and check the diff only changes the
   version/date header and the `codex:` pin (a missing job means a package was missing from that environment).
-- Tests are essentially empty (placeholder samples), so there is no safety net: add unit tests with changes.
+- Unit tests live in `tests/unit` (merge, `Command`, workflows, tool command lines, run/skip semantics, console);
+  integration and behaviour suites are still placeholders. Add a regression test with every fix, and check that it
+  fails on the old code.
