@@ -99,7 +99,9 @@ def test_sync_reports_missing_file(tmp_path: Path) -> None:
     result = PyProjectToml().sync(tmp_path).execute()
 
     assert not result
-    assert result.exit() == 1
+    exit_code = result.exit()
+
+    assert exit_code == 1
 
 
 def test_sync_is_idempotent(tmp_path: Path) -> None:
@@ -110,7 +112,9 @@ def test_sync_is_idempotent(tmp_path: Path) -> None:
     first = PyProjectToml().sync(tmp_path).execute()
     second = PyProjectToml().sync(tmp_path).execute()
 
-    assert first.exit() == 0
+    exit_code = first.exit()
+
+    assert exit_code == 0
     assert isinstance(second, ProgramResult)
     assert second.stdout == "Already up to date.\n"
 

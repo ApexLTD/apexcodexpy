@@ -16,21 +16,20 @@ if TYPE_CHECKING:
 
 def commands(program: object) -> list[str]:
     """Flatten an executable tree into the command lines it would run."""
-    match program:
-        case ExternalProgram():
-            return [str(program.command)]
-        case MultiProgram():
-            return [c for sub in program.sub_programs for c in commands(sub)]
-        case BoundedProgram():
-            return [
-                *commands(program.before),
-                *commands(program.action),
-                *commands(program.after),
-            ]
-        case PoetryRun():
-            return commands(program.program)
-        case _:
-            return []
+    if isinstance(program, ExternalProgram):
+        return [str(program.command)]
+    if isinstance(program, MultiProgram):
+        return [c for sub in program.sub_programs for c in commands(sub)]
+    if isinstance(program, BoundedProgram):
+        return [
+            *commands(program.before),
+            *commands(program.action),
+            *commands(program.after),
+        ]
+    if isinstance(program, PoetryRun):
+        return commands(program.program)
+
+    return []
 
 
 def test_lint_runs_every_checker_through_poetry(tmp_path: Path) -> None:
@@ -90,12 +89,16 @@ def test_requirements_cleanup_is_portable(tmp_path: Path) -> None:
 
     cleanup = Poetry().export(tmp_path).after.execute()
 
-    assert cleanup.exit() == 0
+    exit_code = cleanup.exit()
+
+    assert exit_code == 0
     assert not requirements.exists()
 
 
 def test_requirements_cleanup_tolerates_missing_file(tmp_path: Path) -> None:
-    assert Poetry().export(tmp_path).after.execute().exit() == 0
+    exit_code = Poetry().export(tmp_path).after.execute().exit()
+
+    assert exit_code == 0
 
 
 def test_install_upgrades_tooling_then_installs_dependencies(tmp_path: Path) -> None:
@@ -149,6 +152,8 @@ def test_ci_switch_selects_the_ci_variant(tmp_path: Path) -> None:
 def test_sync_skips_build_workflow_without_dockerfile(tmp_path: Path) -> None:
     result = Codex.target(tmp_path).sync(force=False)
 
-    assert result.exit() == 0
+    exit_code = result.exit()
+
+    assert exit_code == 0
     assert (tmp_path / ".github" / "dependabot.yml").exists()
     assert not (tmp_path / ".github" / "workflows" / "build_code.yml").exists()
