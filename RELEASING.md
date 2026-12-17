@@ -11,7 +11,11 @@ for the exact version and notes before creating the release.**
 ## Runbook
 
 1. Make sure you are on up-to-date `main` with a clean tree: `git checkout main && git pull`.
-2. Find the last release and pick the next version (must be greater than PyPI's latest, semver):
+2. Find the last release and pick the next version (must be greater than PyPI's latest, semver). Judge the bump by
+   the interface users actually touch (CLI commands, options, behaviour of a successful run): fixes and changes that
+   only alter what a failing run prints or returns are a **patch** (e.g. 0.9.1 -> 0.9.2); new commands/options are a
+   **minor**; anything that breaks a working invocation is a minor in 0.x and must be called out in the notes.
+   Internal classes under `codex.infra` are not a public interface:
    ```sh
    gh release list --limit 3
    curl -s https://pypi.org/pypi/apexcodexpy/json | python -c "import sys,json;print(json.load(sys.stdin)['info']['version'])"
