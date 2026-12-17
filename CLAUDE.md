@@ -9,6 +9,9 @@ destroying comments (uses `tomlkit`), runs the lint/fix/test toolchain, and gene
 - CLI: `codex update [--dry-run]`, `codex lint [--silent|--ci]`, `codex fix`, `codex test unit|behaviour --ci`
 - Dev env: Poetry, Python >=3.11, `.venv` in the repo root (Windows: `.venv/Scripts/`)
 
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the full architecture map (read it before changing code).
+Note the README is stale: `codex update` is `poetry update`; standards sync is `codex sync`.
+
 ## Layout
 
 - `codex/runner.py`: CLI entry point (`codex.runner:cli`)
