@@ -19,9 +19,10 @@ Overwriting critical linting rules with a centralized set of best practices.
 
 Using tomlkit to ensure that your handwritten comments and formatting remain intact.
 
-### Dry-Run Capability
+### Idempotent Syncing
 
-Allowing developers to see exactly what would change before any modifications are written to disk.
+Running `codex sync` twice changes nothing the second time: files are only written when they differ from the
+standards.
 
 ## 📦 Installation & Integration
 From PyPI
@@ -34,21 +35,25 @@ poetry add apexcodexpy --group dev
 
 ## 🛠 Usage
 
+All commands accept `--path/-p` to target a directory other than the current one.
+
 ### 1. Synchronize Configuration
 
-Align your pyproject.toml with the ApexCodexPy standards.
+Generate the GitHub workflows (CI checks, Dependabot, and a Docker build workflow when a `Dockerfile` exists).
 
 ```sh
-# Preview changes (Dry Run)
-codex update --dry-run
+# Write only what changed
+codex sync
 
-# Apply changes
-codex update
+# Rewrite everything
+codex sync --force
 ```
+
+The `pyproject.toml` standards (ruff, mypy, coverage, deptry) are synchronized by `codex fix`.
 
 ### 2. Run Linting & Formatting checks
 
-Run the enforced toolchain (Ruff and Mypy) on your project.
+Runs `poetry check`, `ruff format --check`, `deptry`, `ruff check` and `mypy`.
 
 ```sh
 # Standard run (verbose)
@@ -56,45 +61,100 @@ codex lint
 
 # No output (suppress stdout/stderr)
 codex lint --silent
+
+# CI mode: installs tools and dependencies first
+codex lint --ci
 ```
 
-### 3. Auto formating and fixing
+### 3. Auto formatting and fixing
 
-Run the enforced toolchain (Ruff and Mypy) on your project.
+Synchronizes the `pyproject.toml` standards, then runs `pyproject-fmt`, `ruff format` and `ruff check --fix`.
 
 ```sh
-# Standard run (verbose)
 codex fix
 
-# No output (suppress stdout/stderr)
+# Also apply Ruff's unsafe fixes
+codex fix --unsafe
+
 codex fix --silent
+```
+
+### 4. Run tests
+
+```sh
+codex test unit          # pytest (also the default for plain `codex test`)
+codex test integration   # pytest on tests/integration
+codex test behaviour     # behave on tests/features
+
+# CI mode, e.g.
+codex test unit --ci
+```
+
+### 5. Dependencies
+
+```sh
+codex install   # install pip/poetry and project dependencies
+codex lock      # poetry lock
+codex update    # poetry update
+```
+
+### 6. Docker
+
+```sh
+codex build --tag my-project:latest
+codex push --tag latest --organization my-org --actor my-user --token "$GITHUB_TOKEN"
+```
+
+### 7. Other
+
+```sh
+codex version   # show the installed codex version
+codex amend     # amend the last git commit without changing its message
 ```
 
 ## 🧩 Standards Enforced
 
-ApexCodexPy currently enforces a strict ruff.lint.select list including:
+ApexCodexPy enforces a strict `ruff.lint.select` list, merged into your own selection:
 
 | Name                    | Code |
 |-------------------------|------|
-| pyflakes                | F    |
-| pycodestyle (Errors)    | E    |
-| pycodestyle (Warnings)  | W    |
-| isort                   | I    |
-| pep8-naming             | N    |
-| pyupgrade               | UP   |
-| flake8-bugbear          | B    |
 | flake8-builtins         | A    |
-| flake8-comprehensions   | C4   |
-| flake8-print            | T20  |
-| flake8-pytest-style     | PT   |
-| flake8-raise            | RSE  |
-| flake8-return           | RET  |
-| flake8-simplify         | SIM  |
 | flake8-unused-arguments | ARG  |
+| flake8-bugbear          | B    |
+| flake8-comprehensions   | C4   |
+| flake8-datetimez        | DTZ  |
+| pycodestyle (Errors)    | E    |
+| pyflakes                | F    |
+| flake8-boolean-trap     | FBT  |
+| flynt                   | FLY  |
+| refurb                  | FURB |
+| isort                   | I    |
+| flake8-logging          | LOG  |
+| pep8-naming             | N    |
+| perflint                | PERF |
+| pygrep-hooks            | PGH  |
+| flake8-pie              | PIE  |
+| pylint                  | PL   |
+| flake8-pytest-style     | PT   |
+| flake8-use-pathlib      | PTH  |
+| flake8-pyi              | PYI  |
+| flake8-return           | RET  |
+| flake8-raise            | RSE  |
+| ruff-specific rules     | RUF  |
+| flake8-simplify         | SIM  |
+| flake8-self             | SLF  |
+| flake8-print            | T20  |
+| flake8-type-checking    | TCH  |
+| tryceratops             | TRY  |
+| pyupgrade               | UP   |
+| pycodestyle (Warnings)  | W    |
 
+Ignored: `PLR2004`, `TRY003`.
 
-It also enforces mypy.strict = true.
+It also enforces `mypy.strict = true`, coverage settings and `deptry` configuration.
 
+**Known limitation:** `tomlkit` preserves comments in sections the standards do not touch. Tables that receive
+standards (such as `[tool.ruff]` and `[tool.mypy]`) are rewritten, so comments inside them can be lost.
 
 ## 👨‍💻 For Developers: How it Works
 
