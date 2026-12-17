@@ -34,6 +34,7 @@ class Fake:
 class Recorder:
     def __init__(self) -> None:
         self.events: list[str] = []
+        self.summaries = 0
 
     def success_of(self, name: str) -> None:
         self.events.append(f"ok:{name}")
@@ -49,6 +50,9 @@ class Recorder:
 
     def error(self, message: str) -> None:
         _ = message
+
+    def summary(self) -> None:
+        self.summaries += 1
 
 
 def report(result: TaskResult) -> list[str]:
@@ -233,3 +237,14 @@ def test_missing_tool_stops_a_sequence() -> None:
 
     assert log == []
     assert report(result) == ["fail:Ghost", "skip:after"]
+
+
+def test_nested_groups_are_summarised_once() -> None:
+    recorder = Recorder()
+    nested = MultiProgram().attach(
+        SequentialProgram().attach(Fake("a", code=1)).attach(Fake("b"))
+    )
+
+    nested.execute().report(recorder)
+
+    assert recorder.summaries == 1

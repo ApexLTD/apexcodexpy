@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from time import time
 from typing import TYPE_CHECKING
 
@@ -35,6 +35,9 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
+_COMPACT_PYTEST = "-q --tb=short --no-header --disable-warnings"
+
+
 @dataclass(frozen=True)
 class Codex:
     tools: CodexTools
@@ -42,6 +45,9 @@ class Codex:
     @classmethod
     def target(cls, target: Path) -> Codex:
         return cls(CodexTools(target))
+
+    def ai(self, *, on: bool) -> Codex:
+        return replace(self, tools=replace(self.tools, ai=on))
 
     def ci(self, *, on: bool) -> Codex | CiCodex:
         if on:
@@ -141,6 +147,8 @@ class CiCodex:
 class CodexTools:
     target: Path
 
+    ai: bool = False
+
     def sync(self, *, force: bool) -> Executable:
         return (
             MultiProgram()
@@ -181,31 +189,50 @@ class CodexTools:
             .attach(
                 ExternalProgram(
                     name="poetry",
-                    command=Poetry().lint(self.target),
+                    command=Poetry()
+                    .lint(self.target)
+                    .append("--no-ansi" if self.ai else None),
                 )
             )
             .attach(
                 ExternalProgram(
                     name="black",
-                    command=Ruff(on=self.target).format().flag(check=True),
+                    command=(
+                        Ruff(on=self.target)
+                        .format()
+                        .flag(check=True)
+                        .append("--quiet --output-format=concise" if self.ai else None)
+                    ),
                 )
             )
             .attach(
                 ExternalProgram(
                     name="dependencies",
-                    command=Deptry(on=self.target).lint(),
+                    command=(
+                        Deptry(on=self.target)
+                        .lint()
+                        .append("--no-ansi" if self.ai else None)
+                    ),
                 )
             )
             .attach(
                 ExternalProgram(
                     name="ruff",
-                    command=Ruff(on=self.target).lint(),
+                    command=(
+                        Ruff(on=self.target)
+                        .lint()
+                        .append("--output-format=concise" if self.ai else None)
+                    ),
                 )
             )
             .attach(
                 ExternalProgram(
                     name="mypy",
-                    command=MyPy(on=self.target).check(),
+                    command=(
+                        MyPy(on=self.target)
+                        .check()
+                        .append("--no-pretty --no-error-summary" if self.ai else None)
+                    ),
                 )
             )
         )
@@ -249,8 +276,9 @@ class CodexTools:
                 command=(
                     Pytest.unit(self.target)
                     .run()
-                    .flag(cov=not in_ci or None)
-                    .flag(last_failed=not in_ci or None)
+                    .append(_COMPACT_PYTEST if self.ai else None)
+                    .flag(cov=not (in_ci or self.ai) or None)
+                    .flag(last_failed=not (in_ci or self.ai) or None)
                     .with_a(
                         hypothesis_profile="ci" if in_ci else "dev",
                         when=Version().is_installed("hypothesis"),
@@ -266,8 +294,9 @@ class CodexTools:
                 command=(
                     Command("behave")
                     .append(self.target / "tests" / "features")
-                    .with_a(format="progress" if in_ci else "pretty")
-                    .flag(summary=not in_ci)
+                    .with_a(format="progress" if in_ci or self.ai else "pretty")
+                    .flag(summary=not (in_ci or self.ai))
+                    .append("--no-color" if self.ai else None)
                 ),
             )
         )
@@ -280,7 +309,11 @@ class CodexTools:
                 PoetryRun().attach(
                     ExternalProgram(
                         name="test",
-                        command=Pytest.integration(self.target).run(),
+                        command=(
+                            Pytest.integration(self.target)
+                            .run()
+                            .append(_COMPACT_PYTEST if self.ai else None)
+                        ),
                     )
                 )
             )

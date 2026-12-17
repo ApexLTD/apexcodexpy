@@ -9,7 +9,10 @@ if TYPE_CHECKING:
 
 class TaskResult(Protocol):
     def report(self, using: Reporter) -> TaskResult:
-        pass
+        """Describe every step, then summarise once (top level only)."""
+
+    def describe(self, using: Reporter) -> TaskResult:
+        """Describe every step; nested groups use this, so no summary."""
 
     def exit(self, using: type[Exception] | None = None) -> int:
         pass
@@ -26,8 +29,14 @@ class ComboResult:
         return next((code for result in self.results if (code := result.exit())), 0)
 
     def report(self, using: Reporter) -> ComboResult:
+        self.describe(using)
+        using.summary()
+
+        return self
+
+    def describe(self, using: Reporter) -> ComboResult:
         for result in self.results:
-            result.report(using)
+            result.describe(using)
 
         return self
 
@@ -90,6 +99,12 @@ class ProgramResult:
         return self
 
     def report(self, using: Reporter) -> ProgramResult:
+        self.describe(using)
+        using.summary()
+
+        return self
+
+    def describe(self, using: Reporter) -> ProgramResult:
         if self.skipped:
             using.skipped_of(self.name)
 
@@ -126,4 +141,7 @@ class Reporter(Protocol):
         pass
 
     def error(self, message: str) -> None:
+        pass
+
+    def summary(self) -> None:
         pass

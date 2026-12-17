@@ -2,7 +2,7 @@ from pathlib import Path
 
 import typer
 
-from codex.infra.reporters import DefaultReporter
+from codex.infra.reporters import reporter_for
 from codex.infra.service import Codex
 
 cli = typer.Typer()
@@ -20,6 +20,12 @@ def run_unit_tests(
         help="Target directory.",
     ),
     *,
+    ai: bool = typer.Option(
+        False,  # noqa: FBT003
+        "--ai",
+        envvar="CODEX_AI",
+        help="Compact plain output for AI agents.",
+    ),
     ci: bool = typer.Option(
         False,  # noqa: FBT003
         "--ci",
@@ -28,9 +34,10 @@ def run_unit_tests(
 ) -> None:
     (
         Codex.target(Path(path))
+        .ai(on=ai)
         .ci(on=ci)
         .unit()
-        .report(using=DefaultReporter())
+        .report(using=reporter_for(ai=ai))
         .exit(using=typer.Exit)
     )
 
@@ -47,6 +54,12 @@ def _(
         help="Target directory.",
     ),
     *,
+    ai: bool = typer.Option(
+        False,  # noqa: FBT003
+        "--ai",
+        envvar="CODEX_AI",
+        help="Compact plain output for AI agents.",
+    ),
     ci: bool = typer.Option(
         False,  # noqa: FBT003
         "--ci",
@@ -55,9 +68,10 @@ def _(
 ) -> None:
     (
         Codex.target(Path(path))
+        .ai(on=ai)
         .ci(on=ci)
         .integration()
-        .report(using=DefaultReporter())
+        .report(using=reporter_for(ai=ai))
         .exit(using=typer.Exit)
     )
 
@@ -74,6 +88,12 @@ def _(
         help="Target directory.",
     ),
     *,
+    ai: bool = typer.Option(
+        False,  # noqa: FBT003
+        "--ai",
+        envvar="CODEX_AI",
+        help="Compact plain output for AI agents.",
+    ),
     ci: bool = typer.Option(
         False,  # noqa: FBT003
         "--ci",
@@ -82,9 +102,10 @@ def _(
 ) -> None:
     (
         Codex.target(Path(path))
+        .ai(on=ai)
         .ci(on=ci)
         .behaviour()
-        .report(using=DefaultReporter())
+        .report(using=reporter_for(ai=ai))
         .exit(using=typer.Exit)
     )
 
@@ -94,4 +115,4 @@ def _(ctx: typer.Context) -> None:
     if ctx.invoked_subcommand is not None:
         return
 
-    run_unit_tests(path="", ci=False)
+    run_unit_tests(path="", ai=False, ci=False)

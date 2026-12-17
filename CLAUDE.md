@@ -6,8 +6,8 @@ destroying comments (uses `tomlkit`), runs the lint/fix/test toolchain, and gene
 ## Commands
 
 - Run tests: `.venv/Scripts/python -m pytest -q` (testpaths: `tests/unit`)
-- CLI: `codex sync [--force]`, `codex lint [--silent|--ci]`, `codex fix [--unsafe]`,
-  `codex test unit|integration|behaviour [--ci]`, plus `install`, `lock`, `update` (= `poetry update`), `build`,
+- CLI: `codex sync [--force]`, `codex lint [--silent|--ci|--ai]`, `codex fix [--unsafe]`,
+  `codex test unit|integration|behaviour [--ci|--ai]`, plus `install`, `lock`, `update` (= `poetry update`), `build`,
   `push`, `amend`, `version`. All take `--path/-p`.
 - Dev env: Poetry, Python >=3.11, `.venv` in the repo root (Windows: `.venv/Scripts/`)
 

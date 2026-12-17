@@ -241,3 +241,49 @@ def test_integration_tests_run_only_the_integration_suite(
 
     assert expected in elsewhere[-1]
     assert expected in here[-1]
+
+
+def test_ai_lint_uses_compact_output(tmp_path: Path) -> None:
+    run = commands(CodexTools(tmp_path, ai=True).lint())
+
+    assert run == [
+        f"poetry run poetry check --project={tmp_path} --strict --no-ansi",
+        f"poetry run ruff format {tmp_path} --check --quiet --output-format=concise",
+        f"poetry run deptry {tmp_path} --no-ansi",
+        f"poetry run ruff check {tmp_path} --output-format=concise",
+        f"poetry run mypy {tmp_path} --no-pretty --no-error-summary",
+    ]
+
+
+def test_ai_unit_tests_are_compact_without_coverage(tmp_path: Path) -> None:
+    run = commands(CodexTools(tmp_path, ai=True).unit())[0]
+
+    assert "-q --tb=short --no-header --disable-warnings" in run
+    assert "--cov" not in run
+    assert "--last-failed" not in run
+
+
+def test_ai_integration_and_behaviour_are_compact(tmp_path: Path) -> None:
+    tools = CodexTools(tmp_path, ai=True)
+
+    integration = commands(tools.integration())
+    behaviour = commands(tools.behaviour())[0]
+
+    assert "-q --tb=short --no-header --disable-warnings" in integration[-1]
+    assert "--format=progress" in behaviour
+    assert "--no-summary" in behaviour
+    assert "--no-color" in behaviour
+
+
+def test_without_ai_the_command_lines_are_unchanged(tmp_path: Path) -> None:
+    run = " ".join(commands(CodexTools(tmp_path).lint()))
+
+    assert "--output-format" not in run
+    assert "--no-ansi" not in run
+
+
+def test_ai_combines_with_ci_and_keeps_the_install_step(tmp_path: Path) -> None:
+    facade = Codex.target(tmp_path).ai(on=True).ci(on=True)
+
+    assert isinstance(facade, CiCodex)
+    assert facade.tools.ai
