@@ -53,7 +53,7 @@ Codex.target(Path(path)).ai(on=ai).ci(on=ci).<action>().report(using=reporter_fo
 --output-format=concise`, `mypy --no-pretty --no-error-summary`, `pytest -q --tb=short --no-header
 --disable-warnings` without `--cov`/`--last-failed`, ...). The CLI layer uses `AiReporter`: one `PASS|FAIL|SKIP
 <name>` line per step, tool output for failed steps only (paths relative to the cwd), one final
-`RESULT: PASS|FAIL (<n> failed, <m> skipped)`. Wired so far: `lint`, `test unit|integration|behaviour`. Rule: every
+`RESULT: PASS|FAIL (<n> failed, <m> skipped)`. Wired into every command that runs tools (all but `version` and `amend`). Rule: every
 command that runs tools should support `--ai` (typer option with `envvar="CODEX_AI"`, `.ai(on=ai)` before `.ci(on=ci)`
 in the chain, `reporter_for(ai=ai)`), and any new tool flag must be verified against `<tool> --help`.
 

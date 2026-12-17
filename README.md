@@ -96,8 +96,8 @@ codex test unit --ai
 ### AI mode (`--ai`)
 
 `--ai` (or `CODEX_AI=1`) is an output-only flag for non-human callers such as AI agents. It has no side effects,
-combines with `--ci`, and never changes exit codes. Currently supported by `codex lint` and
-`codex test unit|integration|behaviour`; other commands will follow.
+combines with `--ci`, and never changes exit codes. Supported by every command that runs
+tools: `sync`, `install`, `lock`, `update`, `lint`, `fix`, `test ...`, `build` and `push` (not `version` or `amend`).
 
 ```sh
 codex lint --ai

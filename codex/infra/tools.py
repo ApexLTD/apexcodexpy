@@ -47,7 +47,7 @@ class Poetry:
     def run(self, program: Command) -> Command:
         return Command(f"poetry run {program}")
 
-    def export(self, target: Path) -> BoundedProgram:
+    def export(self, target: Path, *, ai: bool = False) -> BoundedProgram:
         return (
             BoundedProgram()
             .setup(
@@ -64,6 +64,7 @@ class Poetry:
                         .flag(without_hashes=True)
                         .with_a(output="requirements.txt")
                         .with_a(directory=target)
+                        .append("--no-ansi" if ai else None)
                     ),
                 )
             )

@@ -8,7 +8,8 @@ destroying comments (uses `tomlkit`), runs the lint/fix/test toolchain, and gene
 - Run tests: `.venv/Scripts/python -m pytest -q` (testpaths: `tests/unit`)
 - CLI: `codex sync [--force]`, `codex lint [--silent|--ci|--ai]`, `codex fix [--unsafe]`,
   `codex test unit|integration|behaviour [--ci|--ai]`, plus `install`, `lock`, `update` (= `poetry update`), `build`,
-  `push`, `amend`, `version`. All take `--path/-p`.
+  `push`, `amend`, `version`. All take `--path/-p`. `--ai` (or `CODEX_AI=1`) gives compact output for agents and works
+  on every command except `version` and `amend`.
 - Dev env: Poetry, Python >=3.11, `.venv` in the repo root (Windows: `.venv/Scripts/`)
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the full architecture map (read it before changing code).

@@ -28,6 +28,12 @@ def _(
         help="Target directory.",
     ),
     *,
+    ai: bool = typer.Option(
+        False,  # noqa: FBT003
+        "--ai",
+        envvar="CODEX_AI",
+        help="Compact plain output for AI agents.",
+    ),
     force: bool = typer.Option(
         False,  # noqa: FBT003
         "--force",
@@ -37,8 +43,9 @@ def _(
 ) -> None:
     (
         Codex.target(Path(path))
+        .ai(on=ai)
         .sync(force=force)
-        .report(using=DefaultReporter())
+        .report(using=reporter_for(ai=ai))
         .exit(using=typer.Exit)
     )
 
@@ -54,11 +61,19 @@ def _(
         "-p",
         help="Target directory.",
     ),
+    *,
+    ai: bool = typer.Option(
+        False,  # noqa: FBT003
+        "--ai",
+        envvar="CODEX_AI",
+        help="Compact plain output for AI agents.",
+    ),
 ) -> None:
     (
         Codex.target(Path(path))
+        .ai(on=ai)
         .install()
-        .report(using=DefaultReporter())
+        .report(using=reporter_for(ai=ai))
         .exit(using=typer.Exit)
     )
 
@@ -74,11 +89,19 @@ def _(
         "-p",
         help="Target directory.",
     ),
+    *,
+    ai: bool = typer.Option(
+        False,  # noqa: FBT003
+        "--ai",
+        envvar="CODEX_AI",
+        help="Compact plain output for AI agents.",
+    ),
 ) -> None:
     (
         Codex.target(Path(path))
+        .ai(on=ai)
         .lock()
-        .report(using=DefaultReporter())
+        .report(using=reporter_for(ai=ai))
         .exit(using=typer.Exit)
     )
 
@@ -94,11 +117,19 @@ def _(
         "-p",
         help="Target directory.",
     ),
+    *,
+    ai: bool = typer.Option(
+        False,  # noqa: FBT003
+        "--ai",
+        envvar="CODEX_AI",
+        help="Compact plain output for AI agents.",
+    ),
 ) -> None:
     (
         Codex.target(Path(path))
+        .ai(on=ai)
         .update()
-        .report(using=DefaultReporter())
+        .report(using=reporter_for(ai=ai))
         .exit(using=typer.Exit)
     )
 
@@ -120,11 +151,19 @@ def _(
         "-p",
         help="Target directory.",
     ),
+    *,
+    ai: bool = typer.Option(
+        False,  # noqa: FBT003
+        "--ai",
+        envvar="CODEX_AI",
+        help="Compact plain output for AI agents.",
+    ),
 ) -> None:
     (
         Codex.target(Path(path))
+        .ai(on=ai)
         .build(tag=tag)
-        .report(using=DefaultReporter())
+        .report(using=reporter_for(ai=ai))
         .exit(using=typer.Exit)
     )
 
@@ -167,9 +206,17 @@ def _(
         "-p",
         help="Target directory.",
     ),
+    *,
+    ai: bool = typer.Option(
+        False,  # noqa: FBT003
+        "--ai",
+        envvar="CODEX_AI",
+        help="Compact plain output for AI agents.",
+    ),
 ) -> None:
     (
         Codex.target(Path(path))
+        .ai(on=ai)
         .push(
             tag=tag,
             registry=registry,
@@ -177,7 +224,7 @@ def _(
             token=token,
             actor=actor,
         )
-        .report(using=DefaultReporter())
+        .report(using=reporter_for(ai=ai))
         .exit(using=typer.Exit)
     )
 
@@ -234,6 +281,12 @@ def _(
         help="Target directory.",
     ),
     *,
+    ai: bool = typer.Option(
+        False,  # noqa: FBT003
+        "--ai",
+        envvar="CODEX_AI",
+        help="Compact plain output for AI agents.",
+    ),
     silent: bool = typer.Option(
         False,  # noqa: FBT003
         "--silent",
@@ -248,8 +301,9 @@ def _(
 ) -> None:
     (
         Codex.target(Path(path))
+        .ai(on=ai)
         .fix(unsafe=unsafe)
-        .report(using=DefaultReporter().silenced(when=silent))
+        .report(using=reporter_for(ai=ai, silent=silent))
         .exit(using=typer.Exit)
     )
 

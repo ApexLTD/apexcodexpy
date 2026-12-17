@@ -161,10 +161,16 @@ class CodexTools:
         )
 
     def lock(self) -> Executable:
-        return ExternalProgram(name="lock", command=Poetry().lock())
+        return ExternalProgram(
+            name="lock",
+            command=Poetry().lock().append("--no-ansi" if self.ai else None),
+        )
 
     def update(self) -> Executable:
-        return ExternalProgram(name="update", command=Poetry().update())
+        return ExternalProgram(
+            name="update",
+            command=Poetry().update().append("--no-ansi" if self.ai else None),
+        )
 
     def install(self) -> Executable:
         return (
@@ -178,7 +184,7 @@ class CodexTools:
             .attach(
                 ExternalProgram(
                     name="dependencies",
-                    command=Poetry().install(),
+                    command=Poetry().install().append("--no-ansi" if self.ai else None),
                 )
             )
         )
@@ -263,6 +269,7 @@ class CodexTools:
                             .lint()
                             .flag(fix=True)
                             .flag(unsafe_fixes=unsafe)
+                            .append("--output-format=concise" if self.ai else None)
                         ),
                     ),
                 )
@@ -304,7 +311,7 @@ class CodexTools:
     def integration(self) -> Executable:
         return (
             Poetry()
-            .export(self.target)
+            .export(self.target, ai=self.ai)
             .attach(
                 PoetryRun().attach(
                     ExternalProgram(
@@ -322,7 +329,7 @@ class CodexTools:
     def build(self, tag: str) -> Executable:
         return (
             Poetry()
-            .export(self.target)
+            .export(self.target, ai=self.ai)
             .attach(
                 LazyExecutable(
                     lambda: ExternalProgram(
@@ -331,6 +338,7 @@ class CodexTools:
                             Command("docker build")
                             .flag(tag=True)
                             .append(tag.lower())
+                            .append("--progress=plain" if self.ai else None)
                             .flag(build_arg=True)
                             .with_a(RELEASE=Git().revision() or str(int(time())))
                             .append(self.target)

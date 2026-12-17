@@ -287,3 +287,51 @@ def test_ai_combines_with_ci_and_keeps_the_install_step(tmp_path: Path) -> None:
 
     assert isinstance(facade, CiCodex)
     assert facade.tools.ai
+
+
+def test_ai_dependency_commands_disable_ansi(tmp_path: Path) -> None:
+    tools = CodexTools(tmp_path, ai=True)
+
+    assert commands(tools.lock()) == ["poetry lock --no-ansi"]
+    assert commands(tools.update()) == ["poetry update --no-ansi"]
+    assert commands(tools.install())[-1] == "poetry install --no-ansi"
+
+
+def test_ai_fix_uses_concise_ruff_output(tmp_path: Path) -> None:
+    run = commands(CodexTools(tmp_path, ai=True).fix())
+
+    assert any(
+        "ruff check" in line and "--output-format=concise" in line for line in run
+    )
+
+
+def test_ai_build_uses_plain_docker_progress_and_quiet_export(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ran: list[str] = []
+
+    def record(self: ExternalProgram) -> ProgramResult:
+        ran.append(str(self.command))
+
+        return ProgramResult(name=self.name)
+
+    monkeypatch.setattr(ExternalProgram, "execute", record)
+    monkeypatch.setattr(Git, "revision", lambda *_, **__: "abc1234")
+
+    CodexTools(tmp_path, ai=True).build("App:1").execute()
+
+    export = next(c for c in ran if c.startswith("poetry export"))
+    build = next(c for c in ran if c.startswith("docker build"))
+    assert "--no-ansi" in export
+    assert "--progress=plain" in build
+
+
+def test_without_ai_dependency_and_build_commands_are_unchanged(tmp_path: Path) -> None:
+    tools = CodexTools(tmp_path)
+    run = [
+        *commands(tools.lock()),
+        *commands(tools.update()),
+        *commands(tools.build("a")),
+    ]
+
+    assert not any("--no-ansi" in line or "--progress" in line for line in run)
