@@ -2,7 +2,11 @@ from pathlib import Path
 
 import pytest
 
-from codex.infra.workflows import CheckCodeWorkflow, DependabotWorkflow
+from codex.infra.workflows import (
+    BuildCodeWorkflow,
+    CheckCodeWorkflow,
+    DependabotWorkflow,
+)
 from codex.infra.workflows.ci import CiJob, CiWorkflow
 
 
@@ -97,3 +101,24 @@ def test_job_uses_requested_platform(platform: str) -> None:
     job = CiJob(name="x", platform=platform).yamlify().as_mapping()
 
     assert job["runs-on"] == platform
+
+
+def test_build_workflow_preserves_jobs_of_the_target_project(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project = tmp_path / "project"
+    elsewhere = tmp_path / "elsewhere"
+    workflows = project / ".github" / "workflows"
+    workflows.mkdir(parents=True)
+    elsewhere.mkdir()
+    (workflows / "build_code.yml").write_text(
+        "jobs:\n  custom:\n    runs-on: ubuntu-latest\n", encoding="utf-8"
+    )
+    monkeypatch.chdir(elsewhere)
+
+    BuildCodeWorkflow(disclaimer=False).sync(project).execute()
+
+    content = (workflows / "build_code.yml").read_text(encoding="utf-8")
+    assert "custom:" in content
+    assert "build:" in content
+    assert not (elsewhere / ".github").exists()

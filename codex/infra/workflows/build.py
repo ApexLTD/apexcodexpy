@@ -17,7 +17,10 @@ class BuildCodeWorkflow(YamlWorkflow):
 
     @property
     def standards(self) -> Yamler:
-        workflow = Yamler.read(self.path).as_mapping()
+        return self.standards_at(Path())
+
+    def standards_at(self, target: Path) -> Yamler:
+        workflow = Yamler.read(target / self.path).as_mapping()
         workflow["name"] = "Build Python Application"
         workflow["on"] = {"push": {"branches": ["main"]}}
         workflow["permissions"] = "write-all"
