@@ -164,16 +164,19 @@ Non-Destructive Merge
 The core logic resides in a functional deep_merge. It takes the project's current TOML and the ApexCodexPy standards,
 returns a new configuration, and preserves all tomlkit item metadata (inline comments).
 
-### Architecture: Strategy Pattern
+### Architecture
 
-- Task Protocol: implementations run various tools and report their results.
-- Device Protocol: used by reporter to output results. 
-- Reporter: standard output format.
-- PyCodex: Class that ties everything together.
+- `Command` builds a command line, `ExternalProgram` runs it and returns a result.
+- `MultiProgram` runs independent steps and reports all of them; `SequentialProgram` stops at the first failure and
+  reports the remaining steps as skipped; `BoundedProgram` adds setup and a teardown that always runs.
+- `ProgramResult` / `ComboResult` carry the outcome (the exit code is that of the first failing step); a
+  `Reporter` prints it through a device.
+- `Codex` / `CiCodex` (facade) and `CodexTools` (composition) tie everything together.
+
+See `ARCHITECTURE.md` for the full map.
 
 ### To add a new tool:
 
-- Create a new Task implementation.
-- Add the tool's standard config to get_standards().
-- Register the task in PyCodex.
-- Add CLI command using the above-mentioned PyCodex method.
+- Add a `Command` builder in `codex/infra/tools.py`.
+- Compose it in `CodexTools`: `MultiProgram` for independent steps, `SequentialProgram` for dependent ones.
+- Expose it through a `Codex` method and add a CLI command in `codex/infra/typer/`.
