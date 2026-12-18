@@ -3,7 +3,7 @@
 General engineering standards for projects built with `codex`. This folder is public: it must stay free of
 company-, client-, host- or product-specific information.
 
-- [STANDARDS.md](STANDARDS.md): stack, toolchain, layout, code and test conventions, git and release rules.
+- [STANDARDS.md](STANDARDS.md): stack, toolchain, layout, code and test conventions, git and release rules, dependencies.
 - [AGENT-GUIDE.md](AGENT-GUIDE.md): working agreement for an agent (or person) working in one repository.
 - [CLAUDE-BLOCK.md](CLAUDE-BLOCK.md): the short block `codex sync` maintains in each project's `CLAUDE.md`.
 

@@ -81,3 +81,14 @@ Libraries use a flat package. `core` never imports `infra`.
 ## 8. Documentation per repository
 
 `CLAUDE.md` (commands, layout, gotchas, rules; keep it short), `docs/ARCHITECTURE.md` (module map), `TODO.md` (open items), `README.md` (check it is not stale). Stale notes cost more than none.
+
+## 9. Dependencies
+
+Declare what the project needs and nothing the toolchain already brings. `codex lint` (deptry) is the judge.
+
+- **Do not declare `ruff` or `mypy`** in a project that uses `apexcodexpy`: codex depends on them and runs them. No separate `lint` group, and no Makefile targets that call `ruff` or `mypy` directly; use `codex lint` and `codex fix`.
+- **Do not declare `coverage` next to `pytest-cov`**: `pytest-cov` installs it. Declare `coverage` only if the code imports it.
+- **Do not declare `approvaltests` next to `pytest-approvaltests`** unless the code imports `approvaltests` directly.
+- **With `pytest-apex`**, do not re-declare what it installs (`faker`, `pytest-env`, `pytest-cov`, `coverage`, `approvaltests`, `pytest-approvaltests`, `pytest-sugar`), except where deptry reports the import as transitive (DEP003). **`pytest` stays declared** in every project.
+- Declare a package that the code imports directly, even when another dependency installs it (`fastapi`, `pydantic`): deptry requires it.
+- Before removing a dependency, run `poetry lock`, `codex lint` and `codex test unit`; restore it if any fails.
