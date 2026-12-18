@@ -39,7 +39,9 @@ All commands accept `--path/-p` to target a directory other than the current one
 
 ### 1. Synchronize Configuration
 
-Generate the GitHub workflows (CI checks, Dependabot, and a Docker build workflow when a `Dockerfile` exists).
+Generate the GitHub workflows (CI checks, Dependabot, and a Docker build workflow when a `Dockerfile` exists) and keep the shared
+standards block in `CLAUDE.md` current. The block sits between `apex-standards` markers: it is appended when the markers are
+missing, `CLAUDE.md` is created when absent, and nothing outside the markers is touched.
 
 ```sh
 # Write only what changed

@@ -1,7 +1,8 @@
 # Shared block for every project's CLAUDE.md
 
-Planned: `codex sync` maintains this block between the markers, so edit the text here, never per project. It is
-general on purpose: it is public and must not name internal systems. Keep it under about 15 lines.
+`codex sync` maintains this block between the markers in each project's `CLAUDE.md`, so edit the text here (and the
+identical `codex/infra/standards/claude_block.md`, a test checks they match), never per project. It is general on
+purpose: it is public and must not name internal systems. Keep it under about 15 lines.
 
 ```markdown
 <!-- apex-standards:start (managed by codex sync, do not edit) -->
@@ -17,7 +18,6 @@ general on purpose: it is public and must not name internal systems. Keep it und
 <!-- apex-standards:end -->
 ```
 
-Open questions before building it into `codex sync`:
-1. How `codex sync` finds the markers and what it does when a project has none (append at the end, or skip with a hint).
-2. Overlap: some repos already state these rules; remove duplicates when applying so there is one source.
-3. Length: the block adds about 10 lines to files that are 36 to 144 lines.
+Behavior of `codex sync`: appends the block when a `CLAUDE.md` has no markers, creates a minimal `CLAUDE.md` when
+there is none, replaces only the text between the markers otherwise, and fails without writing when the markers are
+malformed or were removed while the block's heading is still in the file. Remove rules from a project's own `CLAUDE.md` that the block already states, so there is one source.

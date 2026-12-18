@@ -4,6 +4,7 @@ from dataclasses import dataclass, replace
 from time import time
 from typing import TYPE_CHECKING
 
+from codex.infra.claude_md import ClaudeMdBlock
 from codex.infra.program import (
     Command,
     Executable,
@@ -154,6 +155,7 @@ class CodexTools:
             MultiProgram()
             .attach(DependabotWorkflow().sync(self.target, force=force))
             .attach(CheckCodeWorkflow().sync(self.target, force=force))
+            .attach(ClaudeMdBlock().sync(self.target, force=force))
             .attach(
                 BuildCodeWorkflow(disclaimer=False).sync(self.target, force=force),
                 when=self.target.joinpath("Dockerfile").exists(),

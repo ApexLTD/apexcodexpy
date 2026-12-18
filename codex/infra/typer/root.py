@@ -18,7 +18,7 @@ def _() -> None:
 
 @cli.command(
     name="sync",
-    help="Regenerate the CI workflow files (Dependabot, checks, build).",
+    help="Regenerate the CI workflow files and the shared CLAUDE.md block.",
 )
 def _(
     path: str = typer.Option(
