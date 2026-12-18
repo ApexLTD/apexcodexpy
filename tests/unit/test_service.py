@@ -193,6 +193,31 @@ def test_sync_skips_build_workflow_without_dockerfile(tmp_path: Path) -> None:
     assert not (tmp_path / ".github" / "workflows" / "build_code.yml").exists()
 
 
+def test_sync_adds_package_workflow_to_a_library(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text("", encoding="utf-8")
+
+    exit_code = Codex.target(tmp_path).sync(force=False).exit()
+
+    assert exit_code == 0
+    assert (tmp_path / ".github" / "workflows" / "package.yml").exists()
+    assert not (tmp_path / ".github" / "workflows" / "build_code.yml").exists()
+
+
+def test_sync_skips_package_workflow_for_a_service(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text("", encoding="utf-8")
+    (tmp_path / "Dockerfile").write_text("FROM scratch\n", encoding="utf-8")
+
+    Codex.target(tmp_path).sync(force=False).exit()
+
+    assert not (tmp_path / ".github" / "workflows" / "package.yml").exists()
+
+
+def test_sync_skips_package_workflow_without_pyproject(tmp_path: Path) -> None:
+    Codex.target(tmp_path).sync(force=False).exit()
+
+    assert not (tmp_path / ".github" / "workflows" / "package.yml").exists()
+
+
 def test_dependent_steps_stop_on_failure_and_independent_ones_do_not(
     tmp_path: Path,
 ) -> None:

@@ -30,6 +30,7 @@ from codex.infra.workflows import (
     BuildCodeWorkflow,
     CheckCodeWorkflow,
     DependabotWorkflow,
+    PackageWorkflow,
 )
 
 if TYPE_CHECKING:
@@ -160,6 +161,17 @@ class CodexTools:
                 BuildCodeWorkflow(disclaimer=False).sync(self.target, force=force),
                 when=self.target.joinpath("Dockerfile").exists(),
             )
+            .attach(
+                PackageWorkflow().sync(self.target, force=force),
+                when=self.is_library,
+            )
+        )
+
+    @property
+    def is_library(self) -> bool:
+        return (
+            self.target.joinpath("pyproject.toml").exists()
+            and not self.target.joinpath("Dockerfile").exists()
         )
 
     def lock(self) -> Executable:

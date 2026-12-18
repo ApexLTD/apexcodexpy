@@ -5,6 +5,10 @@ which sets the version from the tag, builds, and publishes to PyPI (secret `PYPI
 releases. `pyproject.toml` keeps the placeholder `0.0.0`; the tag is the only version source. The first release
 this way was `v0.9.0` (it rolled up all earlier 0.x.y automatic patch releases).
 
+The same flow is the standard for every Apex library: `codex sync` generates `package.yml` for a project with a
+`pyproject.toml` and no `Dockerfile`. In another library, read `apexcodexpy` as that package's name (including the
+PyPI URL in the commands below).
+
 **PyPI uploads are permanent: a version can be yanked but never reused. Always get the user's explicit go-ahead
 for the exact version and notes before creating the release.**
 
