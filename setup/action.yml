@@ -7,7 +7,7 @@ inputs:
     required: false
     default: "3.13"
   codex:
-    description: Codex version
+    description: Codex version; empty uses the version locked in poetry.lock, else the latest
     required: false
     default: ""
 
@@ -25,4 +25,10 @@ runs:
 
     - name: Install Codex
       shell: bash
-      run: pip install "apexcodexpy${{ inputs.codex && format('=={0}', inputs.codex) || '' }}"
+      env:
+        CODEX_VERSION: ${{ inputs.codex }}
+      run: |
+        if [ -z "$CODEX_VERSION" ] && [ -f poetry.lock ]; then
+          CODEX_VERSION=$(python -c "import tomllib; print(next((p['version'] for p in tomllib.load(open('poetry.lock', 'rb'))['package'] if p['name'] == 'apexcodexpy'), ''))")
+        fi
+        pip install "apexcodexpy${CODEX_VERSION:+==$CODEX_VERSION}"

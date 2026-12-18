@@ -79,6 +79,12 @@ def test_check_code_workflow_defines_ordered_jobs() -> None:
     assert "needs" not in jobs["lint"]
 
 
+def test_check_code_workflow_does_not_pin_the_codex_version() -> None:
+    setup = CheckCodeWorkflow().standards.as_mapping()["jobs"]["lint"]["steps"][0]
+
+    assert "codex" not in setup["with"]
+
+
 def test_check_code_workflow_runs_on_pull_requests_to_main() -> None:
     workflow = CheckCodeWorkflow().standards.as_mapping()
 
