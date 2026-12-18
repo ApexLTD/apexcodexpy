@@ -47,6 +47,7 @@ Note the README is stale: `codex update` is `poetry update`; standards sync is `
   `SequentialProgram`, cleanup in `BoundedProgram.teardown`, no side effects while building the tree, exit code =
   first failing step.
 - Architecture overview: [ARCHITECTURE.md](docs/ARCHITECTURE.md).
+- General engineering standards and a working guide for agents: [docs/standards/README.md](docs/standards/README.md). This repo is public: never put project, client, host or audit specifics in it. Keep the standards current when you change the standards or the workflow generators.
 
 ## Testing
 

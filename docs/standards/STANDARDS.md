@@ -1,0 +1,84 @@
+# Engineering standards
+
+The practices that `apexcodexpy` (`codex`) enforces and that projects using it follow. This document is general:
+it names no products, clients, hosts or internal systems. Project-specific facts belong in the project's own
+`CLAUDE.md` or in a private handbook, never here.
+
+## 1. Stack
+
+- Python, **Poetry** (`pyproject.toml` + `poetry.lock`), virtualenv in the repo root (`.venv`).
+- Services: FastAPI (REST builders from `apexdevkit`), Typer CLI, Alembic migrations, configuration from environment variables.
+- Storage behind interfaces, so SQLite, in-memory and server databases are swappable by composition.
+- Target Python: the latest stable the dependencies support (currently 3.13). Declare it once, in `pyproject.toml`.
+
+## 2. Toolchain: `codex` is the source of truth
+
+Local runs and CI run the same commands.
+
+| Command | Does |
+|---|---|
+| `codex sync` | Merge the shared ruff/mypy standards into `pyproject.toml` (non-destructive: project additions survive) and regenerate `.github/workflows/*` |
+| `codex lint [--ci] [--ai]` | ruff + mypy + deptry |
+| `codex fix [--unsafe]` | ruff auto-fix (edits files) |
+| `codex test unit\|integration\|behaviour [--ci] [--ai]` | pytest with coverage |
+| `codex build` / `push` / `install` / `lock` / `update` | Docker build, image push, poetry wrappers |
+
+- Agents: pass **`--ai`** (or set `CODEX_AI=1`) for compact output. On Windows set `PYTHONUTF8=1`.
+- `codex test unit` reruns with `--lf`: after a failure it reruns only the failures; run it again once green for the real total.
+- Do not add parallel check scripts or Makefile targets that duplicate codex.
+- Generated workflow files say "Do not edit manually". Change the generator in `codex/infra/workflows/` and regenerate.
+
+## 3. Code layout
+
+```
+<pkg>/core/      pure domain: entities, services, use cases, observers   (no I/O)
+<pkg>/infra/     adapters: storage, REST, external clients, migrations
+<pkg>/plugins/   optional integrations
+<pkg>/runner/    composition root: CLI (Typer) and app wiring
+migrations/      Alembic (excluded from ruff)
+config/          per-environment defaults, never secrets
+tests/unit  tests/approvals  tests/e2e|integration  tests/features
+CLAUDE.md  docs/ARCHITECTURE.md  TODO.md  README.md
+```
+Libraries use a flat package. `core` never imports `infra`.
+
+## 4. Code conventions
+
+- `from __future__ import annotations` in every module; type-only imports under `if TYPE_CHECKING:`.
+- Dataclasses everywhere, often `frozen=True, kw_only=True`; fluent builders (`with_*` returns `Self`).
+- Public API re-exported in `__init__.py` with an explicit `__all__`.
+- Deprecate rather than delete public API.
+- Never `exec`/`eval` text from docs or data (ruff `S102`, `S307`).
+- Build SQL with parameters; never format values into query strings (bandit B608).
+- ruff with the full codex rule set; `PLR2004` and `TRY003` are ignored. mypy `strict = true`.
+- Files are LF and UTF-8 (`.editorconfig`: 4 spaces for Python, 2 for YAML/JSON/Markdown).
+
+## 5. Testing
+
+- pytest; tests mirror the package; names `test_should_<behavior>`.
+- Fakes in `tests/doubles.py` or `tests/fake.py`; fake-data builders (`forge`); prefer in-memory fakes over mocks.
+- Approval tests: every `approve...` chain must end in `.verify()` or it asserts nothing. Approve once; never loop an unsafe approve.
+- Test environment through `pytest-env`; local test databases are gitignored.
+- A new test must be able to fail: break the covered line, see red, restore.
+- Never call `.execute()` or `.exit()` inside an `assert` expression.
+- Every fix gets a regression test.
+
+## 6. Git and review
+
+- Keep `main` releasable. Work on a branch, open a PR, squash-merge with the PR number in the subject (`Add X (#123)`).
+- Update with `git pull --ff-only`. Ask before destructive git actions (`reset --hard`, `checkout -f`, `branch -D`).
+- Never commit `.env` files, tokens, local databases or logs. Never commit machine-specific paths.
+
+## 7. CI and release
+
+- CI on pull requests: `codex lint --ci`, then `codex test unit --ci`.
+- Workflows request the minimum token permissions (`contents: read` unless a job must write).
+- Two release styles exist for libraries:
+  1. **GitHub Releases**: publishing a release tagged `vX.Y.Z` builds and publishes; the version in `pyproject.toml` is a placeholder. Preferred.
+  2. **Publish on every push to `main`**: CI bumps the patch version and publishes. Never bump it by hand; merge non-releasing PRs with `[skip ci]`.
+- Publishing to a public index is permanent: get explicit approval first.
+- Container images: pinned base image, a non-root `USER`, a `HEALTHCHECK`, requirements exported by `codex build`.
+
+## 8. Documentation per repository
+
+`CLAUDE.md` (commands, layout, gotchas, rules; keep it short), `docs/ARCHITECTURE.md` (module map), `TODO.md` (open items), `README.md` (check it is not stale). Stale notes cost more than none.
