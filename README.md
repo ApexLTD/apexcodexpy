@@ -197,7 +197,7 @@ returns a new configuration, and preserves all tomlkit item metadata (inline com
   `Reporter` prints it through a device.
 - `Codex` / `CiCodex` (facade) and `CodexTools` (composition) tie everything together.
 
-See `ARCHITECTURE.md` for the full map.
+See `docs/ARCHITECTURE.md` for the full map.
 
 ### To add a new tool:
 
