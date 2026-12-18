@@ -118,8 +118,8 @@ in the chain, `reporter_for(ai=ai)`), and any new tool flag must be verified aga
 
 ## Gotchas
 
-- The README is out of date: `codex update` is `poetry update`, and standards syncing is `codex sync [--force]`
-  (also run as part of `codex fix`). `amend`, `install`, `lock`, `build`, `push`, `version` also exist.
+- The README is out of date: `codex update` is `poetry update`, and the `pyproject.toml` standards are synced by
+  `codex fix` (not `codex sync`, which regenerates only the workflow files; `codex sync [--force]`). `amend`, `install`, `lock`, `build`, `push`, `version` also exist.
 - `MultiProgram`/`SequentialProgram` hold a mutable list inside a frozen dataclass; programs are built then
   executed once.
 - On Windows, set `PYTHONUTF8=1` when running linters directly; the CLI switches its own output to UTF-8

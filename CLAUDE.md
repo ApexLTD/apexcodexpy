@@ -1,7 +1,7 @@
 # CLAUDE.md
 
-ApexCodexPy (`codex` CLI): syncs a project's `pyproject.toml` with a standard ruff/mypy configuration without
-destroying comments (uses `tomlkit`), runs the lint/fix/test toolchain, and generates GitHub workflows.
+ApexCodexPy (`codex` CLI): `codex fix` syncs a project's `pyproject.toml` with a standard ruff/mypy configuration without
+destroying comments (uses `tomlkit`); `codex sync` regenerates the GitHub workflows; it also runs the lint/test toolchain.
 
 ## Commands
 
@@ -13,7 +13,7 @@ destroying comments (uses `tomlkit`), runs the lint/fix/test toolchain, and gene
 - Dev env: Poetry, Python >=3.11, `.venv` in the repo root (Windows: `.venv/Scripts/`)
 
 See [ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full architecture map (read it before changing code).
-Note the README is stale: `codex update` is `poetry update`; standards sync is `codex sync`.
+Note the README is stale: `codex update` is `poetry update`; the `pyproject.toml` standards are synced by `codex fix`, the workflows by `codex sync`.
 
 ## Layout
 
