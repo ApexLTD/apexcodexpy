@@ -80,7 +80,7 @@ in the chain, `reporter_for(ai=ai)`), and any new tool flag must be verified aga
 - `CodexTools`: the one place that composes real command lines:
   - `sync`: Dependabot + CheckCode workflows, plus the Build workflow only if `Dockerfile` exists, and the shared
     `CLAUDE.md` block (`claude_md.ClaudeMdBlock`: text between `apex-standards` markers is replaced, appended when the
-    markers are missing, `CLAUDE.md` created when absent, malformed markers fail without writing; line endings kept).
+    markers are missing, `CLAUDE.md` created when absent, malformed markers, or the block heading without markers, fail without writing; line endings kept).
     The block text is package data in `codex/infra/standards/claude_block.md`, equal to the fenced block in
     `docs/standards/CLAUDE-BLOCK.md` (a unit test enforces it). Markers quoted inside a fenced code example in a
     target `CLAUDE.md` count as markers.

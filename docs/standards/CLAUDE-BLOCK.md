@@ -20,4 +20,4 @@ purpose: it is public and must not name internal systems. Keep it under about 15
 
 Behavior of `codex sync`: appends the block when a `CLAUDE.md` has no markers, creates a minimal `CLAUDE.md` when
 there is none, replaces only the text between the markers otherwise, and fails without writing when the markers are
-malformed. Remove rules from a project's own `CLAUDE.md` that the block already states, so there is one source.
+malformed or were removed while the block's heading is still in the file. Remove rules from a project's own `CLAUDE.md` that the block already states, so there is one source.

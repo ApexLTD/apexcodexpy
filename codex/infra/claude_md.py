@@ -35,7 +35,9 @@ class ClaudeMdBlock:
 
     Only the text between the markers is managed. A missing file is created and a
     file without markers gets the block appended; everything outside the markers
-    is left alone, and so is the file's line-ending style.
+    is left alone, and so is the file's line-ending style. If the markers were
+    removed but the block's heading is still there, it refuses to append a second
+    copy.
     """
 
     name: str = "ClaudeMd"
@@ -76,6 +78,13 @@ class ClaudeMdBlock:
         ends = list(_END.finditer(text))
 
         if not starts and not ends:
+            if self._has_unmarked_copy(text):
+                raise MalformedMarkersError(
+                    f"found the block heading {self._heading!r} but no markers; "
+                    "restore the markers or delete the stray lines, "
+                    "nothing was changed"
+                )
+
             body = text.rstrip("\n")
 
             return f"{body}\n\n{managed}\n" if body else f"{managed}\n"
@@ -83,6 +92,16 @@ class ClaudeMdBlock:
         start, end = self._span(starts, ends)
 
         return f"{text[: start.start()]}{managed}{text[end.end() :]}"
+
+    @property
+    def _heading(self) -> str:
+        return next(
+            (line for line in self.block.splitlines() if line.startswith("## ")),
+            "",
+        )
+
+    def _has_unmarked_copy(self, text: str) -> bool:
+        return bool(self._heading) and self._heading in text.splitlines()
 
     @staticmethod
     def _span(

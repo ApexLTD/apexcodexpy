@@ -133,6 +133,29 @@ def test_should_fail_without_writing_when_markers_are_malformed(
     assert text_of(tmp_path) == broken
 
 
+def test_should_not_append_a_second_copy_when_only_the_markers_were_removed(
+    tmp_path: Path,
+) -> None:
+    stripped = "# Mine\n\n## Shared rules\n- one\n"
+    put(tmp_path, stripped)
+
+    exit_code = sync(tmp_path)
+
+    assert exit_code == 1
+    assert text_of(tmp_path) == stripped
+
+
+def test_should_append_when_the_heading_only_appears_inside_a_line(
+    tmp_path: Path,
+) -> None:
+    put(tmp_path, "# Mine\n\nSee the Shared rules section elsewhere.\n")
+
+    exit_code = sync(tmp_path)
+
+    assert exit_code == 0
+    assert BLOCK in text_of(tmp_path)
+
+
 def test_building_the_program_does_not_write_anything(tmp_path: Path) -> None:
     ClaudeMdBlock(block=BLOCK).sync(tmp_path)
 
