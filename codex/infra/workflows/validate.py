@@ -21,7 +21,6 @@ class CheckCodeWorkflow(YamlWorkflow):
             "uses": "ApexLTD/apexcodexpy/setup@main",
             "with": {
                 "python": Version.of_python(),
-                "codex": str(Version()),
             },
         }
     ).anchor("setup")
