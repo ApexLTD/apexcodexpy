@@ -132,6 +132,23 @@ def test_build_workflow_preserves_jobs_of_the_target_project(
     assert not (elsewhere / ".github").exists()
 
 
+def test_build_workflow_requests_only_the_permissions_it_needs(
+    tmp_path: Path,
+) -> None:
+    workflows = tmp_path / ".github" / "workflows"
+    workflows.mkdir(parents=True)
+    (workflows / "build_code.yml").write_text(
+        "permissions: write-all\n", encoding="utf-8"
+    )
+
+    BuildCodeWorkflow(disclaimer=False).sync(tmp_path).execute()
+
+    workflow = YAML(typ="safe").load(
+        (workflows / "build_code.yml").read_text(encoding="utf-8")
+    )
+    assert workflow["permissions"] == {"contents": "read", "packages": "write"}
+
+
 def test_package_workflow_publishes_when_a_release_is_published(
     tmp_path: Path,
 ) -> None:

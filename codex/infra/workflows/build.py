@@ -23,7 +23,7 @@ class BuildCodeWorkflow(YamlWorkflow):
         workflow = Yamler.read(target / self.path).as_mapping()
         workflow["name"] = "Build Python Application"
         workflow["on"] = {"push": {"branches": ["main"]}}
-        workflow["permissions"] = "write-all"
+        workflow["permissions"] = {"contents": "read", "packages": "write"}
         workflow["jobs"] = workflow.get("jobs", {})
         workflow["jobs"]["build"] = (
             CiJob(name="build")
