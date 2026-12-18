@@ -46,7 +46,7 @@ for the exact version and notes before creating the release.**
    ```
    Then branch, commit and open a PR. Wait a few minutes after publishing first: PyPI's index can lag, and CI fails
    with "Could not find a version that satisfies the requirement" (rerun the failed job). `behave` must be
-   installed in that environment or the generator drops the `test-behaviour` job; see ARCHITECTURE.md ("Gotchas").
+   installed in that environment or the generator drops the `test-behaviour` job; see docs/ARCHITECTURE.md ("Gotchas").
 
 ## If it fails
 

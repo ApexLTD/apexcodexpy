@@ -12,7 +12,7 @@ destroying comments (uses `tomlkit`), runs the lint/fix/test toolchain, and gene
   on every command except `version` and `amend`.
 - Dev env: Poetry, Python >=3.11, `.venv` in the repo root (Windows: `.venv/Scripts/`)
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the full architecture map (read it before changing code).
+See [ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full architecture map (read it before changing code).
 Note the README is stale: `codex update` is `poetry update`; standards sync is `codex sync`.
 
 ## Layout
@@ -43,10 +43,10 @@ Note the README is stale: `codex update` is `poetry update`; standards sync is `
 - Adding a tool or command: add a `Command` builder in `tools.py`, compose it in `CodexTools` (and a `CiCodex`
   variant if CI needs an install step first), expose it through a `Codex` method and a typer command in
   `typer/root.py` or `testing.py`. Follow the "Composing commands: the rules" in
-  [ARCHITECTURE.md](ARCHITECTURE.md): independent checks run in `MultiProgram`, dependent steps in
+  [ARCHITECTURE.md](docs/ARCHITECTURE.md): independent checks run in `MultiProgram`, dependent steps in
   `SequentialProgram`, cleanup in `BoundedProgram.teardown`, no side effects while building the tree, exit code =
   first failing step.
-- Architecture overview: [ARCHITECTURE.md](ARCHITECTURE.md).
+- Architecture overview: [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Testing
 
@@ -56,4 +56,4 @@ Note the README is stale: `codex update` is `poetry update`; standards sync is `
 ## Workflow rules
 
 - Never commit directly to `main`: create a branch first, then open a PR (CI runs on PRs to `main`).
-- `README.md` is stale (see ARCHITECTURE.md "Gotchas"); update it when touching CLI commands.
+- `README.md` is stale (see docs/ARCHITECTURE.md "Gotchas"); update it when touching CLI commands.
