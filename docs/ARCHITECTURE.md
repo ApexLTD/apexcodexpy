@@ -107,8 +107,8 @@ in the chain, `reporter_for(ai=ai)`), and any new tool flag must be verified aga
 
 - `base.YamlWorkflow`: abstract `standards -> Yamler`; `sync()` writes only if content differs (or `force`), and
   prepends the "Auto Generated ... Do not edit manually" header when `disclaimer` is true.
-- `ci.py` holds the `CiWorkflow` / `CiJob` builders; `validate.py` (check_code), `build.py`, `dependabot.py` define
-  the concrete workflows. The generated CI uses the composite action in `setup/action.yml`
+- `ci.py` holds the `CiWorkflow` / `CiJob` builders; `validate.py` (check_code), `build.py`, `dependabot.py` and
+  `package.py` (publish on a GitHub Release) define the concrete workflows. The generated CI uses the composite action in `setup/action.yml`
   (`ApexLTD/apexcodexpy/setup@main`) to install a pinned `apexcodexpy` version.
 
 ## Where to change things
@@ -135,6 +135,11 @@ in the chain, `reporter_for(ai=ai)`), and any new tool flag must be verified aga
   installed. To refresh the CI pin after a release, run the released codex (e.g. in a throwaway venv with
   `apexcodexpy==X.Y.Z` and `behave` installed) as `codex sync --path .`, and check the diff only changes the
   version/date header and the `codex:` pin (a missing job means a package was missing from that environment).
+- `codex sync` decides what a project is from its files: `build_code.yml` only with a `Dockerfile` (a service),
+  `package.yml` only with a `pyproject.toml` and no `Dockerfile` (a library). `CodexTools.is_library` holds the rule.
+- `sync` compares content before writing and reports "Already up to date" without touching the file, so a
+  hand-written file whose content already equals the generated one keeps no "Auto Generated" header (this is why
+  this repo's own `package.yml` has none). `--force` rewrites it with the header.
 - Unit tests live in `tests/unit` (merge, `Command`, workflows, tool command lines, run/skip semantics, console);
   integration and behaviour suites are still placeholders. Add a regression test with every fix, and check that it
   fails on the old code.

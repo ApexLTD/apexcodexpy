@@ -44,6 +44,13 @@ gh pr merge <n> --squash      # only when the user says so
 git switch main && git pull --ff-only
 ```
 
+- Bump the locked codex with `poetry update apexcodexpy` (after changing the pin in `pyproject.toml`), not
+  `poetry lock`: `lock` keeps the already locked version. Check with `poetry run codex version`.
+- Right after a release, PyPI's index can lag a few minutes: a CI job that fails with "Could not find a version that
+  satisfies the requirement" is rerun (`gh run rerun <id> --failed`). Merge only after the rerun passes.
+- Check what exists on the remote with `git ls-remote --heads origin`: `git branch -r` can show stale
+  remote-tracking refs for branches that are already deleted.
+
 ## Finish: handoff note
 
 What changed (files), commands run with their result tails, what you could not verify, new risks, follow-ups.
