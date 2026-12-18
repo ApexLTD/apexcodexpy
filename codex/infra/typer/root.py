@@ -18,7 +18,7 @@ def _() -> None:
 
 @cli.command(
     name="sync",
-    help="Inject standards into pyproject TOML file.",
+    help="Regenerate the CI workflow files (Dependabot, checks, build).",
 )
 def _(
     path: str = typer.Option(

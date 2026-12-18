@@ -26,7 +26,7 @@ Fallback when codex is not installed: pytest, `mypy .` and `ruff check .` from t
 
 ## Do not
 
-- Hand-edit generated workflows or the injected `[tool.ruff]`/`[tool.mypy]` sections without trying `codex sync` on a copy first.
+- Hand-edit generated workflows or the injected `[tool.ruff]`/`[tool.mypy]` sections without trying `codex fix` on a copy of `pyproject.toml` first.
 - Bump a version the CI bumps itself.
 - Print, commit or paste secrets: `.env` files, tokens, credentials, local databases, logs.
 - Push, open PRs or merge unless the user asked in that message. Do not trigger deployments.
