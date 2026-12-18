@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Any
 
 from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap
-from ruamel.yaml.scalarstring import FoldedScalarString
+from ruamel.yaml.scalarstring import FoldedScalarString, LiteralScalarString
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
@@ -41,6 +41,10 @@ class Yamler:
         scalar.fold_pos = folding_positions
 
         return scalar  # type: ignore[no-any-return]
+
+    @staticmethod
+    def literal(*lines: str) -> LiteralScalarString:
+        return LiteralScalarString("\n".join(lines) + "\n")  # type: ignore[no-any-return]
 
     def anchor(self, name: str) -> Yamler:
         self.value.yaml_set_anchor(name, always_dump=True)
