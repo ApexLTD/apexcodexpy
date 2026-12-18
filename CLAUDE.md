@@ -25,6 +25,8 @@ Note the README is stale: `codex update` is `poetry update`; the `pyproject.toml
 - `codex/infra/pyproject.py`: non-destructive TOML deep merge and the standards (`PyProjectToml.standards`)
 - `codex/infra/reporters.py`, `result.py`, `console.py`, `typer/`: output, results, UTF-8 console, CLI wiring
 - `codex/infra/workflows/` and `yamler.py`: generate `.github/workflows/*` (ruamel-yaml)
+- `codex/infra/claude_md.py` and `standards/claude_block.md`: the shared block `codex sync` keeps in each project's
+  `CLAUDE.md` (edit the text in `standards/claude_block.md` and in `docs/standards/CLAUDE-BLOCK.md`; a test keeps them equal)
 - `setup/action.yml`: composite GitHub Action used by the generated CI workflows
 - `tests/`: `unit/` (real tests), `integration/` and `features/` (behave) are still placeholders.
 
@@ -58,3 +60,15 @@ Note the README is stale: `codex update` is `poetry update`; the `pyproject.toml
 
 - Never commit directly to `main`: create a branch first, then open a PR (CI runs on PRs to `main`).
 - `README.md` is stale (see docs/ARCHITECTURE.md "Gotchas"); update it when touching CLI commands.
+
+<!-- apex-standards:start (managed by codex sync, do not edit) -->
+## Shared rules
+- Use `codex` for checks, not raw tools: `codex lint --ai`, `codex test unit --ai`, `codex fix`. Set `PYTHONUTF8=1` on Windows. Lint and tests must pass before you finish; report the real output.
+- `.github/workflows/*` are generated ("Do not edit manually"). Change the generator in apexcodexpy, then run `codex sync`. Try `[tool.ruff]`/`[tool.mypy]` changes with `codex fix` on a copy of `pyproject.toml` first.
+- Work on a branch, open a PR, squash-merge with the PR number in the subject. Push, open PRs or merge only when the user asks in that message. Update `main` with `git pull --ff-only`.
+- Never print or commit `.env` files, tokens, local databases or logs. No machine-specific paths in committed files.
+- Add a test with every fix and make sure it can fail. Approval tests end in `.verify()`; approve once, never loop.
+- `core` must not import `infra`. Prefer fakes (`tests/doubles.py`, `tests/fake.py`) over mocks. SQL uses parameters, never string-built queries.
+- If `.github/workflows/package.yml` publishes on every push to `main`, never bump the version yourself and merge non-releasing PRs with `[skip ci]`. Publishing to a package index is permanent: ask first.
+- Details: apexcodexpy `docs/standards/` (`STANDARDS.md`, `AGENT-GUIDE.md`).
+<!-- apex-standards:end -->

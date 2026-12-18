@@ -17,7 +17,7 @@ Local runs and CI run the same commands.
 
 | Command | Does |
 |---|---|
-| `codex sync [--force]` | Regenerate the generated CI files in `.github/` (Dependabot, check, and build workflows) |
+| `codex sync [--force]` | Regenerate the generated CI files in `.github/` (Dependabot, check, and build workflows) and the shared block in `CLAUDE.md` |
 | `codex lint [--ci] [--ai]` | ruff + mypy + deptry |
 | `codex fix [--unsafe]` | Merge the shared ruff/mypy standards into `pyproject.toml` (non-destructive: project additions survive), then `pyproject-fmt`, `ruff format` and `ruff check --fix` (edits files) |
 | `codex test unit\|integration\|behaviour [--ci] [--ai]` | pytest with coverage |

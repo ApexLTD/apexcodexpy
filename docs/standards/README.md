@@ -5,7 +5,7 @@ company-, client-, host- or product-specific information.
 
 - [STANDARDS.md](STANDARDS.md): stack, toolchain, layout, code and test conventions, git and release rules.
 - [AGENT-GUIDE.md](AGENT-GUIDE.md): working agreement for an agent (or person) working in one repository.
-- [CLAUDE-BLOCK.md](CLAUDE-BLOCK.md): the short block `codex sync` is planned to maintain in each project's `CLAUDE.md`.
+- [CLAUDE-BLOCK.md](CLAUDE-BLOCK.md): the short block `codex sync` maintains in each project's `CLAUDE.md`.
 
 ## What does not belong here
 

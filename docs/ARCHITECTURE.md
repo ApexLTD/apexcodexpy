@@ -78,7 +78,12 @@ in the chain, `reporter_for(ai=ai)`), and any new tool flag must be verified aga
 - `CiCodex`: lint/unit/integration/behaviour, each prefixed with `tools.install()` (pip install pip+poetry, then
   `poetry install`). Unit/behaviour use `in_ci=True`.
 - `CodexTools`: the one place that composes real command lines:
-  - `sync`: Dependabot + CheckCode workflows, plus the Build workflow only if `Dockerfile` exists.
+  - `sync`: Dependabot + CheckCode workflows, plus the Build workflow only if `Dockerfile` exists, and the shared
+    `CLAUDE.md` block (`claude_md.ClaudeMdBlock`: text between `apex-standards` markers is replaced, appended when the
+    markers are missing, `CLAUDE.md` created when absent, malformed markers fail without writing; line endings kept).
+    The block text is package data in `codex/infra/standards/claude_block.md`, equal to the fenced block in
+    `docs/standards/CLAUDE-BLOCK.md` (a unit test enforces it). Markers quoted inside a fenced code example in a
+    target `CLAUDE.md` count as markers.
   - `lint`: `poetry check --strict`, `ruff format --check`, `deptry`, `ruff check`, `mypy`, all via `poetry run`.
   - `fix`: `PyProjectToml.sync` (standards merge), then pyproject-fmt, `ruff format`, `ruff check --fix`.
   - `unit`/`integration`/`behaviour`: pytest (with `--cov`/`--last-failed` outside CI, hypothesis profile if
