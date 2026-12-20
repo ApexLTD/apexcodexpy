@@ -1202,5 +1202,5 @@ typing-extensions = ">=4.15.0"
 
 [metadata]
 lock-version = "2.1"
-python-versions = ">=3.11,<4"
-content-hash = "478aafc917e691f319a133c312e5cae401a0f0a122f7c874b647f32b98f872ad"
+python-versions = ">=3.12,<4"
+content-hash = "ebf2696e5988c9836ce1935476f7664b83a4cb3ae6e9a54b80a658e7cffb1cd3"
