@@ -10,7 +10,7 @@ destroying comments (uses `tomlkit`); `codex sync` regenerates the GitHub workfl
   `codex test unit|integration|behaviour [--ci|--ai]`, plus `install`, `lock`, `update` (= `poetry update`), `build`,
   `push`, `amend`, `version`. All take `--path/-p`. `--ai` (or `CODEX_AI=1`) gives compact output for agents and works
   on every command except `version` and `amend`.
-- Dev env: Poetry, Python >=3.11, `.venv` in the repo root (Windows: `.venv/Scripts/`)
+- Dev env: Poetry, Python >=3.12, `.venv` in the repo root (Windows: `.venv/Scripts/`)
 
 See [ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full architecture map (read it before changing code).
 Note the README is stale: `codex update` is `poetry update`; the `pyproject.toml` standards are synced by `codex fix`, the workflows by `codex sync`.
