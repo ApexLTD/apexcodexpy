@@ -41,9 +41,15 @@ class CiJob:
 
     _steps: MutableSequence[Yamler] = field(default_factory=list)
     _needs: MutableSequence[str] = field(default_factory=list)
+    _outputs: MutableMapping[str, str] = field(default_factory=dict)
 
     def needs(self, *names: str) -> CiJob:
         self._needs.extend(names)
+
+        return self
+
+    def output(self, name: str, value: str) -> CiJob:
+        self._outputs[name] = value
 
         return self
 
@@ -63,6 +69,7 @@ class CiJob:
             {
                 "runs-on": self.platform,
                 **({"needs": self._needs} if self._needs else {}),
+                **({"outputs": self._outputs} if self._outputs else {}),
                 "steps": [step.as_mapping() for step in self._steps],
             }
         )

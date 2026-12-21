@@ -138,6 +138,11 @@ in the chain, `reporter_for(ai=ai)`), and any new tool flag must be verified aga
   codex release needs no workflow change in a project unless the generated output itself changed.
 - `codex sync` decides what a project is from its files: `build_code.yml` only with a `Dockerfile` (a service),
   `package.yml` only with a `pyproject.toml` and no `Dockerfile` (a library). `CodexTools.is_library` holds the rule.
+- The generated build job always builds the image, but pushes it only when the pushed commit changed something that
+  ends up in the image: a step compares the commit with its parent (fail-safe: an unknown parent means deploy), and
+  files under `tests/`, `docs/`, Markdown, the license, `.gitignore` and the non-deploy workflow files do not count.
+  The step exposes `deploy` as a job output, and `sync` adds `if: needs.build.outputs.deploy == 'true'` to every
+  other job that needs `build` (the project's own deploy job), so change-only-tests merges build but never deploy.
 - `sync` compares content before writing and reports "Already up to date" without touching the file, so a
   hand-written file whose content already equals the generated one keeps no "Auto Generated" header (this is why
   this repo's own `package.yml` has none). `--force` rewrites it with the header.
