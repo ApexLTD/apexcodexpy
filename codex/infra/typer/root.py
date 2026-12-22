@@ -172,6 +172,40 @@ def _(
 
 
 @cli.command(
+    name="smoke",
+    help="Start a built image and check that it serves /openapi.json on port 8000.",
+)
+def _(
+    tag: str = typer.Option(
+        ...,
+        "--tag",
+        "-t",
+        help="Image tag, as given to build.",
+    ),
+    path: str = typer.Option(
+        ".",
+        "--path",
+        "-p",
+        help="Target directory.",
+    ),
+    *,
+    ai: bool = typer.Option(
+        False,  # noqa: FBT003
+        "--ai",
+        envvar="CODEX_AI",
+        help="Compact plain output for AI agents.",
+    ),
+) -> None:
+    (
+        Codex.target(Path(path))
+        .ai(on=ai)
+        .smoke(tag=tag)
+        .report(using=reporter_for(ai=ai))
+        .exit(using=typer.Exit)
+    )
+
+
+@cli.command(
     name="push",
     help="Tag and push a Docker image to GitHub Container Registry.",
 )

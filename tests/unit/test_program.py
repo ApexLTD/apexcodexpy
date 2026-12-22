@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+import pytest
+
 from codex.infra.program import (
     BoundedProgram,
     Command,
@@ -248,3 +250,20 @@ def test_nested_groups_are_summarised_once() -> None:
     nested.execute().report(recorder)
 
     assert recorder.summaries == 1
+
+
+class Raising(Fake):
+    def execute(self) -> TaskResult:
+        raise RuntimeError(self.name)
+
+
+def test_bounded_program_tears_down_when_the_action_raises() -> None:
+    log: list[str] = []
+    program = (
+        BoundedProgram().attach(Raising("action")).teardown(Fake("cleanup", 0, log))
+    )
+
+    with pytest.raises(RuntimeError, match="action"):
+        program.execute()
+
+    assert log == ["cleanup"]
