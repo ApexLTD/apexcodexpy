@@ -165,6 +165,6 @@ def test_missing_direct_tool_is_a_failed_step(
         ExternalProgram(name="tool", command=Command("no-such-tool-anywhere"))
     )
 
-    result = run.execute()
+    exit_code = run.execute().exit()
 
-    assert result.exit() != 0
+    assert exit_code != 0
