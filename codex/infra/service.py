@@ -16,6 +16,7 @@ from codex.infra.program import (
 )
 from codex.infra.pyproject import PyProjectToml
 from codex.infra.result import ProgramResult, TaskResult
+from codex.infra.smoke import SmokeTest
 from codex.infra.tools import (
     Deptry,
     MyPy,
@@ -91,6 +92,9 @@ class Codex:
 
     def build(self, tag: str) -> TaskResult:
         return self.tools.build(tag).execute()
+
+    def smoke(self, tag: str) -> TaskResult:
+        return self.tools.smoke(tag).execute()
 
     def push(
         self,
@@ -364,6 +368,9 @@ class CodexTools:
                 )
             )
         )
+
+    def smoke(self, tag: str) -> Executable:
+        return SmokeTest(image=tag.lower(), target=self.target).program()
 
     def push(
         self,

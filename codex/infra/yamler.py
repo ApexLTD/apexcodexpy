@@ -21,7 +21,9 @@ class Yamler:
 
     @classmethod
     def read(cls, path: Path) -> Yamler:
-        return cls(value=YAML(typ="safe").load(path) or CommentedMap())
+        loaded = YAML(typ="safe").load(path) if path.exists() else None
+
+        return cls(value=loaded or CommentedMap())
 
     @classmethod
     def parse(cls, data: Mapping[str, Any]) -> Yamler:

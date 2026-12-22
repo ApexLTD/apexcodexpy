@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from codex.infra.settings import ProjectSettings
 from codex.infra.tools import Version
 from codex.infra.yamler import Yamler
 
@@ -46,7 +47,7 @@ class BuildCodeWorkflow(YamlWorkflow):
         workflow["on"] = {"push": {"branches": ["main"]}}
         workflow["permissions"] = {"contents": "read", "packages": "write"}
         workflow["jobs"] = workflow.get("jobs", {})
-        workflow["jobs"]["build"] = (
+        build = (
             CiJob(name="build")
             .with_step(
                 Yamler.parse(
@@ -82,7 +83,21 @@ class BuildCodeWorkflow(YamlWorkflow):
                     ]
                 ),
             )
-            .with_step(
+        )
+
+        if ProjectSettings(target).smoke:
+            build.run(
+                step="Check Docker image",
+                command=Yamler.folded(
+                    lines=[
+                        "codex smoke",
+                        "  --tag ${{ github.event.repository.name }}:latest",
+                    ]
+                ),
+            )
+
+        workflow["jobs"]["build"] = (
+            build.with_step(
                 Yamler.parse(
                     {
                         "name": "Push Docker image",

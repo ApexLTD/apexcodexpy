@@ -22,6 +22,7 @@ Local runs and CI run the same commands.
 | `codex fix [--unsafe]` | Merge the shared ruff/mypy standards into `pyproject.toml` (non-destructive: project additions survive), then `pyproject-fmt`, `ruff format` and `ruff check --fix` (edits files) |
 | `codex test unit\|integration\|behaviour [--ci] [--ai]` | pytest with coverage |
 | `codex build` / `push` / `install` / `lock` / `update` | Docker build, image push, poetry wrappers |
+| `codex smoke --tag <image>` | Start the built image and check that it serves `/openapi.json` |
 
 - Agents: pass **`--ai`** (or set `CODEX_AI=1`) for compact output. On Windows set `PYTHONUTF8=1`.
 - `codex test unit` reruns with `--lf`: after a failure it reruns only the failures; run it again once green for the real total.
@@ -78,6 +79,7 @@ Libraries use a flat package. `core` never imports `infra`.
 - Do not publish on every push to `main` (CI patch bumps): it forces `[skip ci]` on every non-releasing PR and ties releases to merges.
 - Publishing to a public index is permanent: get explicit approval first.
 - Container images: pinned base image, a non-root `USER`, a `HEALTHCHECK`, requirements exported by `codex build`.
+- A service image must start with its own command and answer `/openapi.json` with 200 on port 8000 without external systems. The build workflow checks this (`codex smoke`) before it pushes the image. Settings the start needs go into `.github/smoke.env` as fake values only, never real ones; keep that file tracked. `smoke = false` under `[tool.codex]` in `pyproject.toml` leaves the check out, for an image that cannot meet this.
 
 ## 8. Documentation per repository
 

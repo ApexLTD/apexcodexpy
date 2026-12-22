@@ -7,6 +7,8 @@ from typing import Any
 import pytest
 from ruamel.yaml import YAML
 
+from codex.infra.pyproject import PyProjectToml
+from codex.infra.service import Codex
 from codex.infra.workflows import (
     BuildCodeWorkflow,
     CheckCodeWorkflow,
@@ -335,3 +337,136 @@ def test_detection_deploys_when_the_previous_commit_is_unknown(
     )
 
     assert output.read_text(encoding="utf-8").strip() == "deploy=true"
+
+
+def _step_names(workflow: dict[str, Any]) -> list[str]:
+    return [step["name"] for step in workflow["jobs"]["build"]["steps"]]
+
+
+def _build_text(project: Path) -> str:
+    return (project / ".github" / "workflows" / "build_code.yml").read_text(
+        encoding="utf-8"
+    )
+
+
+def _sync_build(project: Path) -> str:
+    result = BuildCodeWorkflow(disclaimer=False).sync(project).execute()
+
+    return str(getattr(result, "stdout", ""))
+
+
+def test_build_workflow_checks_the_image_before_it_pushes(tmp_path: Path) -> None:
+    workflow = _build_workflow(tmp_path)
+
+    names = _step_names(workflow)
+    check = workflow["jobs"]["build"]["steps"][-2]
+    assert names[-3:] == [
+        "Build Docker image",
+        "Check Docker image",
+        "Push Docker image",
+    ]
+    assert check == {
+        "name": "Check Docker image",
+        "run": "codex smoke --tag ${{ github.event.repository.name }}:latest",
+    }
+
+
+@pytest.mark.parametrize(
+    "settings",
+    ["", "[tool.codex]\n", "[tool.codex]\nsmoke = true\n", "[tool.ruff]\n"],
+)
+def test_image_check_is_on_unless_switched_off(tmp_path: Path, settings: str) -> None:
+    (tmp_path / "pyproject.toml").write_text(settings, encoding="utf-8")
+
+    workflow = _build_workflow(tmp_path)
+
+    assert "Check Docker image" in _step_names(workflow)
+
+
+def test_image_check_can_be_switched_off(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text(
+        "[tool.codex]\nsmoke = false\n", encoding="utf-8"
+    )
+
+    workflow = _build_workflow(tmp_path)
+
+    assert "Check Docker image" not in _step_names(workflow)
+    assert _step_names(workflow)[-2:] == ["Build Docker image", "Push Docker image"]
+
+
+def test_image_check_setting_is_read_from_the_target_project(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "pyproject.toml").write_text(
+        "[tool.codex]\nsmoke = false\n", encoding="utf-8"
+    )
+    monkeypatch.chdir(tmp_path)
+
+    workflow = _build_workflow(tmp_path / "other")
+
+    assert "Check Docker image" in _step_names(workflow)
+
+
+@pytest.mark.parametrize("smoke", ["true", "false"])
+def test_second_sync_changes_nothing_and_keeps_a_hand_kept_job(
+    tmp_path: Path, smoke: str
+) -> None:
+    (tmp_path / "pyproject.toml").write_text(
+        f"[tool.codex]\nsmoke = {smoke}\n", encoding="utf-8"
+    )
+    _build_workflow(tmp_path, "jobs:\n  extra:\n    runs-on: ubuntu-latest\n")
+    first = _build_text(tmp_path)
+
+    message = _sync_build(tmp_path)
+
+    assert message == "Already up to date.\n"
+    assert _build_text(tmp_path) == first
+    assert "extra:" in first
+    assert ("codex smoke" in first) is (smoke == "true")
+
+
+def test_image_check_stays_off_after_codex_fix(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text(
+        "[tool.codex]\nsmoke = false\n", encoding="utf-8"
+    )
+    _build_workflow(tmp_path)
+
+    PyProjectToml().sync(tmp_path).execute()
+    _sync_build(tmp_path)
+
+    assert "[tool.ruff" in (tmp_path / "pyproject.toml").read_text(encoding="utf-8")
+    assert "codex smoke" not in _build_text(tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("settings", "complaint"),
+    [
+        ('[tool.codex]\nsmoke = "false"\n', "must be true or false, not 'false'"),
+        ("[tool.codex]\nsmoke = 0\n", "must be true or false, not 0"),
+        ("[tool]\ncodex = false\n", "tool.codex must be a table"),
+        ("[tool.codex\n", "is not valid TOML"),
+    ],
+)
+def test_sync_fails_on_a_setting_it_would_have_to_guess(
+    tmp_path: Path, settings: str, complaint: str
+) -> None:
+    (tmp_path / "pyproject.toml").write_text(settings, encoding="utf-8")
+
+    result = BuildCodeWorkflow().sync(tmp_path).execute()
+    exit_code = result.exit()
+
+    assert exit_code == 1
+    assert complaint in getattr(result, "stderr", "")
+    assert not (tmp_path / ".github").exists()
+
+
+def test_codex_sync_fails_on_a_bad_setting_of_a_service(tmp_path: Path) -> None:
+    (tmp_path / "Dockerfile").write_text("FROM scratch\n", encoding="utf-8")
+    (tmp_path / "pyproject.toml").write_text(
+        '[tool.codex]\nsmoke = "no"\n', encoding="utf-8"
+    )
+
+    exit_code = Codex.target(tmp_path).sync(force=False).exit()
+
+    assert exit_code == 1
+    assert not (tmp_path / ".github" / "workflows" / "build_code.yml").exists()

@@ -8,7 +8,7 @@ destroying comments (uses `tomlkit`); `codex sync` regenerates the GitHub workfl
 - Run tests: `.venv/Scripts/python -m pytest -q` (testpaths: `tests/unit`)
 - CLI: `codex sync [--force]`, `codex lint [--silent|--ci|--ai]`, `codex fix [--unsafe]`,
   `codex test unit|integration|behaviour [--ci|--ai]`, plus `install`, `lock`, `update` (= `poetry update`), `build`,
-  `push`, `amend`, `version`. All take `--path/-p`. `--ai` (or `CODEX_AI=1`) gives compact output for agents and works
+  `smoke --tag` (start the built image and check `/openapi.json`), `push`, `amend`, `version`. All take `--path/-p`. `--ai` (or `CODEX_AI=1`) gives compact output for agents and works
   on every command except `version` and `amend`.
 - Dev env: Poetry, Python >=3.13, `.venv` in the repo root (Windows: `.venv/Scripts/`)
 
@@ -25,6 +25,7 @@ Note the README is stale: `codex update` is `poetry update`; the `pyproject.toml
 - `codex/infra/pyproject.py`: non-destructive TOML deep merge and the standards (`PyProjectToml.standards`)
 - `codex/infra/reporters.py`, `result.py`, `console.py`, `typer/`: output, results, UTF-8 console, CLI wiring
 - `codex/infra/workflows/` and `yamler.py`: generate `.github/workflows/*` (ruamel-yaml)
+- `codex/infra/smoke.py`: `codex smoke`; `codex/infra/settings.py`: the `[tool.codex]` table of a target project
 - `codex/infra/claude_md.py` and `standards/claude_block.md`: the shared block `codex sync` keeps in each project's
   `CLAUDE.md` (edit the text in `standards/claude_block.md` and in `docs/standards/CLAUDE-BLOCK.md`; a test keeps them equal)
 - `codex/infra/git_attributes.py`: the `* text=auto eol=lf` line `codex sync` keeps in each project's `.gitattributes`

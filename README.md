@@ -100,11 +100,33 @@ codex test unit --ci
 codex test unit --ai
 ```
 
+### 5. Build and check the image
+
+```sh
+codex build --tag my-project:latest
+
+# Start the image and check that it serves /openapi.json on port 8000
+codex smoke --tag my-project:latest
+```
+
+`smoke` starts the image with its own command and waits up to 60 seconds for a 200. If there is none, it prints the
+container's last 50 log lines and fails. A service must start without external systems for this; fake values it needs go
+into `.github/smoke.env` (never real settings).
+
+The generated build workflow runs it between building and pushing the image, so an image that does not start is not
+pushed. To leave the step out, set this in `pyproject.toml` and run `codex sync`:
+
+```toml
+[tool.codex]
+smoke = false
+```
+
 ### AI mode (`--ai`)
 
 `--ai` (or `CODEX_AI=1`) is an output-only flag for non-human callers such as AI agents. It has no side effects,
 combines with `--ci`, and never changes exit codes. Supported by every command that runs
-tools: `sync`, `install`, `lock`, `update`, `lint`, `fix`, `test ...`, `build` and `push` (not `version` or `amend`).
+tools: `sync`, `install`, `lock`, `update`, `lint`, `fix`, `test ...`, `build`, `smoke` and `push` (not `version` or
+`amend`).
 
 ```sh
 codex lint --ai

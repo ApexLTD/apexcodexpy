@@ -31,6 +31,7 @@ class ExternalProgram:
                 env=self.environment,
                 text=True,
                 encoding="utf-8",
+                errors="replace",
                 capture_output=True,
                 check=False,
             )
@@ -188,7 +189,7 @@ class BoundedProgram:
     Setup steps, an action and a teardown.
 
     Setup stops at its first failure and, in that case, the action is skipped.
-    The teardown always runs, like a ``finally`` block.
+    The teardown always runs, like a ``finally`` block, also when a step raises.
     """
 
     before: SequentialProgram = field(init=False, default_factory=SequentialProgram)
@@ -214,7 +215,11 @@ class BoundedProgram:
         return ComboResult([self.before.skip(), self.action.skip(), self.after.skip()])
 
     def execute(self) -> TaskResult:
-        prepared = self.before.execute()
-        acted = self.action.execute() if prepared.exit() == 0 else self.action.skip()
+        try:
+            prepared = self.before.execute()
+            ready = prepared.exit() == 0
+            acted = self.action.execute() if ready else self.action.skip()
+        finally:
+            cleaned = self.after.execute()
 
-        return ComboResult([prepared, acted, self.after.execute()])
+        return ComboResult([prepared, acted, cleaned])

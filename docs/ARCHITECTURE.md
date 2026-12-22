@@ -34,7 +34,8 @@ Codex.target(Path(path)).ai(on=ai).ci(on=ci).<action>().report(using=reporter_fo
   - `SequentialProgram`: runs sub-programs in order and **stops at the first failure**; the rest are reported as
     skipped (`skip()` also names the steps of nested groups).
   - `BoundedProgram`: setup (a `SequentialProgram`) / action / teardown. If setup fails the action is skipped; the
-    teardown **always** runs, like `finally` (used by `Poetry.export`: export requirements.txt, run, delete it).
+    teardown **always** runs, like `finally`, also when a step raises (used by `Poetry.export`: export
+    requirements.txt, run, delete it; and by `SmokeTest`: check the container, remove it).
   - `LazyExecutable(inner, name=...)`: defers work until `execute()` (workflow sync, pyproject sync, docker build).
   - `PoetryRun`, in `tools.py`: wraps each attached `ExternalProgram` in `poetry run ...`. When `codex` itself runs in
     the `.venv` of the project in the current directory, `PoetryProgram` starts the tool directly with the same
@@ -94,6 +95,11 @@ in the chain, `reporter_for(ai=ai)`), and any new tool flag must be verified aga
   - `unit`/`integration`/`behaviour`: pytest (with `--cov`/`--last-failed` outside CI, hypothesis profile if
     installed), pytest on `tests/integration` after a poetry export, behave on `tests/features`.
   - `build`/`push`: docker build/tag/login/push (GHCR).
+  - `smoke` (`codex smoke --tag <image>`, run after `build`; `smoke.SmokeTest`): starts the image detached with its own
+    command on `127.0.0.1:8000`, with `--env-file` when the target has `.github/smoke.env`, and asks `/openapi.json`
+    every second for up to 60 s. It passes on a 200 while the container is still running with no restart, and stops
+    at once when the container does not. On failure it prints the last 50 log lines and the reason. The container is
+    removed in the `BoundedProgram` teardown. Docker, the HTTP probe, the clock and sleep are injectable for tests.
 - `Git`: `revision()` and `amend()`.
 
 ## pyproject standards (`codex/infra/pyproject.py`)
@@ -111,7 +117,12 @@ in the chain, `reporter_for(ai=ai)`), and any new tool flag must be verified aga
 ## Workflows (`codex/infra/workflows/`, `yamler.py`)
 
 - `base.YamlWorkflow`: abstract `standards -> Yamler`; `sync()` writes only if content differs (or `force`), and
-  prepends the "Auto Generated ... Do not edit manually" header when `disclaimer` is true.
+  prepends the "Auto Generated ... Do not edit manually" header when `disclaimer` is true. A `SettingError` from
+  building the standards fails the step without writing.
+- `build.py` puts "Check Docker image" (`codex smoke`) between build and push, on every push; a failure stops the push
+  and the jobs that need `build`. A project switches it off with `smoke = false` under `[tool.codex]` in its
+  `pyproject.toml` (`settings.ProjectSettings`, read from the target project; a value that is not a boolean, or
+  unreadable TOML, fails `sync`).
 - `ci.py` holds the `CiWorkflow` / `CiJob` builders; `validate.py` (check_code), `build.py`, `dependabot.py` and
   `package.py` (publish on a GitHub Release) define the concrete workflows. The generated CI uses the composite action in `setup/action.yml`
   (`ApexLTD/apexcodexpy/setup@main`). It installs the `apexcodexpy` version locked in the project's `poetry.lock`
@@ -126,6 +137,8 @@ in the chain, `reporter_for(ai=ai)`), and any new tool flag must be verified aga
 | New tool invocation | Builder class in `tools.py`, composed in `CodexTools` |
 | New enforced rule | `PyProjectToml.standards` in `pyproject.py` |
 | New/changed generated workflow | `workflows/*.py` (never the generated `.github/workflows/*.yml`) |
+| How the image is checked | `smoke.py` |
+| New per-project switch (`[tool.codex]`) | `settings.py` |
 | Output formatting | `reporters.py`, `typer/device.py` |
 
 ## Gotchas
