@@ -17,7 +17,7 @@ Local runs and CI run the same commands.
 
 | Command | Does |
 |---|---|
-| `codex sync [--force]` | Regenerate the generated CI files in `.github/` (Dependabot, check, and build workflows) and the shared block in `CLAUDE.md` |
+| `codex sync [--force]` | Regenerate the generated CI files in `.github/` (Dependabot, check, and build workflows) and the shared block in `CLAUDE.md`, and add the LF rule to `.gitattributes` |
 | `codex lint [--ci] [--ai]` | ruff + mypy + deptry |
 | `codex fix [--unsafe]` | Merge the shared ruff/mypy standards into `pyproject.toml` (non-destructive: project additions survive), then `pyproject-fmt`, `ruff format` and `ruff check --fix` (edits files) |
 | `codex test unit\|integration\|behaviour [--ci] [--ai]` | pytest with coverage |
@@ -51,7 +51,8 @@ Libraries use a flat package. `core` never imports `infra`.
 - Never `exec`/`eval` text from docs or data (ruff `S102`, `S307`).
 - Build SQL with parameters; never format values into query strings (bandit B608).
 - ruff with the full codex rule set; `PLR2004` and `TRY003` are ignored. mypy `strict = true`.
-- Files are LF and UTF-8 (`.editorconfig`: 4 spaces for Python, 2 for YAML/JSON/Markdown).
+- Files are LF and UTF-8 (`.editorconfig`: 4 spaces for Python, 2 for YAML/JSON/Markdown). `codex sync` adds
+  `* text=auto eol=lf` as the first line of `.gitattributes`; put exceptions (`*.bat text eol=crlf`) below it.
 
 ## 5. Testing
 

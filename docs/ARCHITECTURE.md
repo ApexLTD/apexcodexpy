@@ -86,7 +86,9 @@ in the chain, `reporter_for(ai=ai)`), and any new tool flag must be verified aga
     markers are missing, `CLAUDE.md` created when absent, malformed markers, or the block heading without markers, fail without writing; line endings kept).
     The block text is package data in `codex/infra/standards/claude_block.md`, equal to the fenced block in
     `docs/standards/CLAUDE-BLOCK.md` (a unit test enforces it). Markers quoted inside a fenced code example in a
-    target `CLAUDE.md` count as markers.
+    target `CLAUDE.md` count as markers. It also adds the line-ending rule `* text=auto eol=lf` to
+    `.gitattributes` (`git_attributes.GitAttributesRule`, every project type): a missing file is created, otherwise the
+    rule is inserted as the first line so that the project's own later rules still win; all other bytes are kept.
   - `lint`: `poetry check --strict`, `ruff format --check`, `deptry`, `ruff check`, `mypy`, all via `PoetryRun`.
   - `fix`: `PyProjectToml.sync` (standards merge), then pyproject-fmt, `ruff format`, `ruff check --fix`.
   - `unit`/`integration`/`behaviour`: pytest (with `--cov`/`--last-failed` outside CI, hypothesis profile if
@@ -129,7 +131,8 @@ in the chain, `reporter_for(ai=ai)`), and any new tool flag must be verified aga
 ## Gotchas
 
 - The README is out of date: `codex update` is `poetry update`, and the `pyproject.toml` standards are synced by
-  `codex fix` (not `codex sync`, which regenerates only the workflow files; `codex sync [--force]`). `amend`, `install`, `lock`, `build`, `push`, `version` also exist.
+  `codex fix` (not `codex sync`, which looks after the workflow files, the shared `CLAUDE.md` block and the
+  `.gitattributes` rule; `codex sync [--force]`). `amend`, `install`, `lock`, `build`, `push`, `version` also exist.
 - `MultiProgram`/`SequentialProgram` hold a mutable list inside a frozen dataclass; programs are built then
   executed once.
 - On Windows, set `PYTHONUTF8=1` when running linters directly; the CLI switches its own output to UTF-8

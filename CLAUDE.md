@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 ApexCodexPy (`codex` CLI): `codex fix` syncs a project's `pyproject.toml` with a standard ruff/mypy configuration without
-destroying comments (uses `tomlkit`); `codex sync` regenerates the GitHub workflows; it also runs the lint/test toolchain.
+destroying comments (uses `tomlkit`); `codex sync` regenerates the GitHub workflows and adds the LF rule to `.gitattributes`; it also runs the lint/test toolchain.
 
 ## Commands
 
@@ -27,6 +27,7 @@ Note the README is stale: `codex update` is `poetry update`; the `pyproject.toml
 - `codex/infra/workflows/` and `yamler.py`: generate `.github/workflows/*` (ruamel-yaml)
 - `codex/infra/claude_md.py` and `standards/claude_block.md`: the shared block `codex sync` keeps in each project's
   `CLAUDE.md` (edit the text in `standards/claude_block.md` and in `docs/standards/CLAUDE-BLOCK.md`; a test keeps them equal)
+- `codex/infra/git_attributes.py`: the `* text=auto eol=lf` line `codex sync` keeps in each project's `.gitattributes`
 - `setup/action.yml`: composite GitHub Action used by the generated CI workflows
 - `tests/`: `unit/` (real tests), `integration/` and `features/` (behave) are still placeholders.
 
