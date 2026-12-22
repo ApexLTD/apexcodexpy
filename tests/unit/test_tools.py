@@ -58,7 +58,9 @@ def test_tool_starts_directly_in_the_environment_of_the_project(
 ) -> None:
     use(venv, monkeypatch)
 
-    assert program(tmp_path).execute().stdout.strip() == "direct"
+    result = program(tmp_path).execute()
+
+    assert result.stdout.strip() == "direct"
 
 
 def test_tool_goes_through_poetry_in_any_other_environment(
@@ -69,7 +71,9 @@ def test_tool_goes_through_poetry_in_any_other_environment(
     _ = project
     use(VirtualEnv(tmp_path / "global", tmp_path / "global"), monkeypatch)
 
-    assert program(tmp_path).execute().stdout.strip() == "poetry"
+    result = program(tmp_path).execute()
+
+    assert result.stdout.strip() == "poetry"
 
 
 def test_environment_is_used_by_its_project(project: Path, venv: VirtualEnv) -> None:
@@ -161,4 +165,6 @@ def test_missing_direct_tool_is_a_failed_step(
         ExternalProgram(name="tool", command=Command("no-such-tool-anywhere"))
     )
 
-    assert run.execute().exit() != 0
+    result = run.execute()
+
+    assert result.exit() != 0
