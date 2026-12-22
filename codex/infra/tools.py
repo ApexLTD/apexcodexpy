@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import os
 import sys
+import sysconfig
 from dataclasses import dataclass, field
 from importlib import metadata
 from pathlib import Path
@@ -81,14 +83,70 @@ def _remove(path: Path, name: str) -> ProgramResult:
 
 
 @dataclass(frozen=True)
+class VirtualEnv:
+    path: Path
+    scripts: Path
+
+    @classmethod
+    def current(cls) -> VirtualEnv:
+        """Describe the environment this process runs in."""
+        return cls(Path(sys.prefix), Path(sysconfig.get_path("scripts")))
+
+    def is_used_by(self, project: Path) -> bool:
+        """Tell whether `poetry run` in the project would pick this environment."""
+        activated = os.environ.get("VIRTUAL_ENV")
+
+        return (
+            project.joinpath("pyproject.toml").exists()
+            and self._is(project / ".venv")
+            and (not activated or self._is(Path(activated)))
+        )
+
+    def _is(self, other: Path) -> bool:
+        return self.path.resolve() == other.resolve()
+
+    def variables(self) -> dict[str, str]:
+        """Return the variables `poetry run` would start a program with."""
+        inherited = {k: v for k, v in os.environ.items() if k != "PYTHONHOME"}
+        path = os.pathsep.join(filter(None, [str(self.scripts), inherited.get("PATH")]))
+
+        return {**inherited, "VIRTUAL_ENV": str(self.path), "PATH": path}
+
+
+@dataclass(frozen=True)
+class PoetryProgram(ExternalProgram):
+    """
+    Runs a tool in the environment of the project in the current directory.
+
+    Starting Poetry takes longer than most tools, so it is left out when this
+    process already runs in that environment.
+    """
+
+    tool: Command = field(kw_only=True)
+
+    def execute(self) -> ProgramResult:
+        venv = VirtualEnv.current()
+
+        if not venv.is_used_by(Path.cwd()):
+            return super().execute()
+
+        return ExternalProgram(
+            name=self.name,
+            command=self.tool,
+            environment=venv.variables(),
+        ).execute()
+
+
+@dataclass(frozen=True)
 class PoetryRun:
     program: MultiProgram = field(init=False, default_factory=MultiProgram)
 
     def attach(self, program: ExternalProgram) -> PoetryRun:
         self.program.attach(
-            ExternalProgram(
+            PoetryProgram(
                 name=program.name,
                 command=Poetry().run(program.command),
+                tool=program.command,
             )
         )
 

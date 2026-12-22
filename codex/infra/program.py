@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import shutil
 import subprocess
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Protocol
@@ -7,7 +8,7 @@ from typing import TYPE_CHECKING, Any, Protocol
 from codex.infra.result import ComboResult, ProgramResult, TaskResult
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable, Iterator, MutableSequence
+    from collections.abc import Callable, Iterable, Iterator, Mapping, MutableSequence
 
 
 @dataclass(frozen=True)
@@ -15,6 +16,8 @@ class ExternalProgram:
     command: Command
 
     name: str = "unknown"
+
+    environment: Mapping[str, str] | None = None
 
     def skip(self) -> ProgramResult:
         return ProgramResult(name=self.name.capitalize()).skip()
@@ -24,7 +27,8 @@ class ExternalProgram:
 
         try:
             completed = subprocess.run(
-                list(self.command),
+                self._arguments(),
+                env=self.environment,
                 text=True,
                 encoding="utf-8",
                 capture_output=True,
@@ -34,6 +38,17 @@ class ExternalProgram:
             return result.fail(message=f"Could not run '{self.command}': {error}\n")
 
         return replace(result.parse(completed))
+
+    def _arguments(self) -> list[str]:
+        name, *arguments = self.command
+
+        if self.environment is None:
+            return [name, *arguments]
+
+        # Windows looks programs up on the PATH of this process, not of the new one.
+        found = shutil.which(name, path=self.environment.get("PATH"))
+
+        return [found or name, *arguments]
 
 
 @dataclass(frozen=True)

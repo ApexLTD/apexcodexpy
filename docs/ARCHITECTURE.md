@@ -36,7 +36,10 @@ Codex.target(Path(path)).ai(on=ai).ci(on=ci).<action>().report(using=reporter_fo
   - `BoundedProgram`: setup (a `SequentialProgram`) / action / teardown. If setup fails the action is skipped; the
     teardown **always** runs, like `finally` (used by `Poetry.export`: export requirements.txt, run, delete it).
   - `LazyExecutable(inner, name=...)`: defers work until `execute()` (workflow sync, pyproject sync, docker build).
-  - `PoetryRun`, in `tools.py`: wraps each attached `ExternalProgram` in `poetry run ...`.
+  - `PoetryRun`, in `tools.py`: wraps each attached `ExternalProgram` in `poetry run ...`. When `codex` itself runs in
+    the `.venv` of the project in the current directory, `PoetryProgram` starts the tool directly with the same
+    variables (`VirtualEnv`), because every `poetry run` costs more than most tools. Any other setup (a global `codex`
+    as in CI, another active environment, a subdirectory) still goes through `poetry run`.
 - **`TaskResult`** protocol: `report(using: Reporter)` and `exit(using=None)`. `ComboResult.exit` returns the exit
   code of the **first failing** child (never a sum: sums wrap modulo 256 and could turn a failure into 0);
   `exit(using=typer.Exit)` raises with that code. `ProgramResult.skip()` makes a skipped, non-failing result.
@@ -84,7 +87,7 @@ in the chain, `reporter_for(ai=ai)`), and any new tool flag must be verified aga
     The block text is package data in `codex/infra/standards/claude_block.md`, equal to the fenced block in
     `docs/standards/CLAUDE-BLOCK.md` (a unit test enforces it). Markers quoted inside a fenced code example in a
     target `CLAUDE.md` count as markers.
-  - `lint`: `poetry check --strict`, `ruff format --check`, `deptry`, `ruff check`, `mypy`, all via `poetry run`.
+  - `lint`: `poetry check --strict`, `ruff format --check`, `deptry`, `ruff check`, `mypy`, all via `PoetryRun`.
   - `fix`: `PyProjectToml.sync` (standards merge), then pyproject-fmt, `ruff format`, `ruff check --fix`.
   - `unit`/`integration`/`behaviour`: pytest (with `--cov`/`--last-failed` outside CI, hypothesis profile if
     installed), pytest on `tests/integration` after a poetry export, behave on `tests/features`.
