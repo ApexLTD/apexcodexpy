@@ -43,6 +43,11 @@ Generate the GitHub workflows (CI checks, Dependabot, and a Docker build workflo
 standards block in `CLAUDE.md` current. The block sits between `apex-standards` markers: it is appended when the markers are
 missing, `CLAUDE.md` is created when absent, and nothing outside the markers is touched.
 
+It also makes sure `.gitattributes` has the line `* text=auto eol=lf`, so text files are checked out with LF. A missing
+file is created; otherwise the line is added at the top, so your own rules further down (such as
+`*.bat text eol=crlf`) still win. Files already in the repository are not converted; to do that, commit the change and
+run `git add --renormalize .`.
+
 ```sh
 # Write only what changed
 codex sync
