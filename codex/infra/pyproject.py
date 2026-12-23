@@ -66,7 +66,9 @@ class PyProjectToml:
     def _mypy(self) -> _TomlMapping:
         return {
             "strict": True,
-            "ignore_missing_imports": True,
+            # A missing module is an error; an installed package without types is not.
+            "ignore_missing_imports": None,
+            "disable_error_code": ["import-untyped"],
             "show_error_codes": True,
             "pretty": True,
         }

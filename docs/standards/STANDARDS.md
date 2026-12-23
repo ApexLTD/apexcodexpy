@@ -27,6 +27,7 @@ Local runs and CI run the same commands.
 - Agents: pass **`--ai`** (or set `CODEX_AI=1`) for compact output. On Windows set `PYTHONUTF8=1`.
 - `codex test unit` reruns with `--lf`: after a failure it reruns only the failures; run it again once green for the real total.
 - Do not add parallel check scripts or Makefile targets that duplicate codex.
+- A missing module is a lint error (`import-not-found`): install and declare the dependency, or fix the import. An installed package without type information stays silent. `mypy` also stays silent about some uninstalled packages that have separate stub packages (such as `requests`); `deptry` still reports one that is not declared.
 - Generated workflow files say "Do not edit manually". Change the generator in `codex/infra/workflows/` and regenerate.
 
 ## 3. Code layout

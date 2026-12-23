@@ -207,6 +207,13 @@ Ignored: `PLR2004`, `TRY003`.
 
 It also enforces `mypy.strict = true`, coverage settings and `deptry` configuration.
 
+**Missing modules:** `mypy` reports an import of a module that is not installed. An installed package without type
+information stays silent (`disable_error_code = ["import-untyped"]`; the older `ignore_missing_imports` setting is
+removed). When `codex lint` reports a missing module (`import-not-found`), either install and declare the dependency
+that provides it, or fix the import if the module was renamed, moved or never existed. One limit: for some well-known
+packages that have separate stub packages (such as `requests` or `PyYAML`), `mypy` stays silent even when they are not
+installed; `deptry` still reports one that is not declared.
+
 **Comments:** `tomlkit` keeps your comments and formatting, including inside tables that receive standards (such as
 `[tool.ruff]`). For unusual layouts that `tomlkit` cannot edit in place without risk (for example dotted keys),
 the merge falls back to a safe rewrite of the affected tables, which can drop comments inside them.
