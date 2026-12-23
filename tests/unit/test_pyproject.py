@@ -1,3 +1,7 @@
+import os
+import subprocess
+import sys
+import venv
 from pathlib import Path
 from typing import Any
 
@@ -120,6 +124,63 @@ def test_merge_keeps_comments_in_complete_lists() -> None:
 
     assert ignore in once
     assert twice == once
+
+
+def test_standards_report_missing_modules() -> None:
+    document = tomlkit.parse("[tool.mypy]\nignore_missing_imports = true\n")
+
+    merged = Tomler(document).update_with(PyProjectToml().standards).dumps()
+
+    mypy = tomlkit.parse(merged).unwrap()["tool"]["mypy"]
+    assert "ignore_missing_imports" not in mypy
+    assert mypy["disable_error_code"] == ["import-untyped"]
+
+
+def test_standards_keep_a_project_disable_error_code() -> None:
+    document = tomlkit.parse('[tool.mypy]\ndisable_error_code = ["misc"]\n')
+    standards = PyProjectToml().standards
+
+    once = Tomler(document).update_with(standards).dumps()
+    twice = Tomler(tomlkit.parse(once)).update_with(standards).dumps()
+
+    mypy = tomlkit.parse(once).unwrap()["tool"]["mypy"]
+    assert mypy["disable_error_code"] == ["import-untyped", "misc"]
+    assert twice == once
+
+
+def test_mypy_reports_a_missing_module_but_not_an_untyped_one(tmp_path: Path) -> None:
+    builder = venv.EnvBuilder(symlinks=os.name != "nt")
+    builder.create(tmp_path / "env")
+    environment = builder.ensure_directories(tmp_path / "env")
+    package = Path(environment.lib_path) / "untyped_package"  # no py.typed
+    package.mkdir()
+    (package / "__init__.py").write_text("", encoding="utf-8")
+    (tmp_path / "main.py").write_text(
+        "import missing_package\nimport untyped_package\n", encoding="utf-8"
+    )
+    document = tomlkit.parse("[tool.mypy]\nignore_missing_imports = true\n")
+    merged = Tomler(document).update_with(PyProjectToml().standards)
+    (tmp_path / "pyproject.toml").write_text(merged.dumps(), encoding="utf-8")
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "mypy",
+            "--config-file=pyproject.toml",
+            "--no-pretty",  # no line wrapping
+            f"--python-executable={environment.env_exe}",
+            "main.py",
+        ],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert 'module named "missing_package"' in result.stdout
+    assert "untyped_package" not in result.stdout
 
 
 def test_merge_handles_out_of_order_tables_with_deletions() -> None:
