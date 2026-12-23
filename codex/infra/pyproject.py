@@ -241,6 +241,9 @@ def _merge_into(source: _TomlMapping, resolve: Callable[[], Any]) -> None:
 
 
 def _combined(updates: list[_TomlLeaf], as_is: list[_TomlLeaf]) -> Any:
+    if set(updates) <= set(as_is):
+        return as_is  # Nothing to add: keep the order and the comments.
+
     combo = tomlkit.array()
     combo.extend(copy.deepcopy(sorted(set(updates + as_is))))
     combo.multiline(multiline=True)

@@ -106,8 +106,9 @@ in the chain, `reporter_for(ai=ai)`), and any new tool flag must be verified aga
 
 - `PyProjectToml.standards` is the gold-standard config (mypy, ruff select/ignore, coverage, deptry).
   **Edit here to change enforced rules.**
-- `deep_merge(source=standards, destination=current)`: dicts merge recursively; lists are union-ed, sorted and written
-  as multiline arrays; `None` in standards deletes the key; any other value overwrites. It first edits a deep copy of
+- `deep_merge(source=standards, destination=current)`: dicts merge recursively; a list that already holds every standard value
+  is kept as it is (order and comments), otherwise the two are union-ed, sorted and written as a multiline array; `None`
+  in standards deletes the key; any other value overwrites. It first edits a deep copy of
   the tomlkit document in place (keeps all comments), and only returns that if its data equals the plain merge
   (`_merge_plain`); otherwise it falls back to the plain merge (correct, but drops comments inside merged tables).
   Gotcha: tomlkit proxies for out-of-order tables go stale after a deletion, hence `_merge_into` re-resolves its

@@ -102,6 +102,26 @@ def test_merge_result_is_stable_when_applied_twice() -> None:
     assert twice.dumps() == once.dumps()
 
 
+def test_merge_keeps_comments_in_complete_lists() -> None:
+    ignore = (
+        "ignore = [\n"
+        "    # own line\n"
+        '    "TRY003",  # TODO remove: 3 findings\n'
+        '    "E501",\n'
+        '    "PLR2004"  # last\n'
+        "    # trailing\n"
+        "]  # after\n"
+    )
+    document = tomlkit.parse(f"[tool.ruff.lint]\n{ignore}")
+    standards = PyProjectToml().standards
+
+    once = Tomler(document).update_with(standards).dumps()
+    twice = Tomler(tomlkit.parse(once)).update_with(standards).dumps()
+
+    assert ignore in once
+    assert twice == once
+
+
 def test_merge_handles_out_of_order_tables_with_deletions() -> None:
     text = (
         "[tool.ruff.lint.mccabe]\n"
