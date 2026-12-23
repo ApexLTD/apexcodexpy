@@ -159,6 +159,11 @@ class CodexTools:
     def sync(self, *, force: bool) -> Executable:
         return (
             MultiProgram()
+            # First, so that the steps that read pyproject.toml see the final file.
+            .attach(
+                PyProjectToml().sync(self.target),
+                when=self.target.joinpath("pyproject.toml").exists(),
+            )
             .attach(DependabotWorkflow().sync(self.target, force=force))
             .attach(CheckCodeWorkflow().sync(self.target, force=force))
             .attach(ClaudeMdBlock().sync(self.target, force=force))

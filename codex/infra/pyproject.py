@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import tomlkit
+from tomlkit.exceptions import TOMLKitError
 
 from codex.infra.program import LazyExecutable
 from codex.infra.result import ProgramResult
@@ -36,10 +37,15 @@ class PyProjectToml:
                     message=f"{self.name} not found."
                 )
 
-            if not pyproject.is_outdated():
-                return ProgramResult(name=self.name).no_changes()
+            try:
+                if not pyproject.is_outdated():
+                    return ProgramResult(name=self.name).no_changes()
 
-            pyproject.sync()
+                pyproject.sync()
+            except (TOMLKitError, ValueError, TypeError, AssertionError) as error:
+                return ProgramResult(name=self.name).fail(
+                    message=f"{self.path}: cannot apply the standards: {error}\n"
+                )
 
             return ProgramResult(name=self.name).workflow_success()
 
@@ -164,7 +170,7 @@ class Tomler:
 
     @classmethod
     def read(cls, path: Path) -> Tomler:
-        return cls(tomlkit.parse(path.read_text(encoding="utf-8")))
+        return cls(tomlkit.parse(path.read_text(encoding="utf-8-sig")))
 
     def dumps(self) -> str:
         return tomlkit.dumps(self.document)

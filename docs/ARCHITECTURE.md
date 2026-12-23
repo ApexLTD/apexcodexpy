@@ -82,7 +82,8 @@ in the chain, `reporter_for(ai=ai)`), and any new tool flag must be verified aga
 - `CiCodex`: lint/unit/integration/behaviour, each prefixed with `tools.install()` (pip install pip+poetry, then
   `poetry install`). Unit/behaviour use `in_ci=True`.
 - `CodexTools`: the one place that composes real command lines:
-  - `sync`: Dependabot + CheckCode workflows, plus the Build workflow only if `Dockerfile` exists, and the shared
+  - `sync`: first `PyProjectToml.sync` (standards merge, only if `pyproject.toml` exists; `--force` does not change
+    it; a file it cannot merge fails this step and is left as it is). Then Dependabot + CheckCode workflows, plus the Build workflow only if `Dockerfile` exists, and the shared
     `CLAUDE.md` block (`claude_md.ClaudeMdBlock`: text between `apex-standards` markers is replaced, appended when the
     markers are missing, `CLAUDE.md` created when absent, malformed markers, or the block heading without markers, fail without writing; line endings kept).
     The block text is package data in `codex/infra/standards/claude_block.md`, equal to the fenced block in
@@ -144,9 +145,7 @@ in the chain, `reporter_for(ai=ai)`), and any new tool flag must be verified aga
 
 ## Gotchas
 
-- The README is out of date: `codex update` is `poetry update`, and the `pyproject.toml` standards are synced by
-  `codex fix` (not `codex sync`, which looks after the workflow files, the shared `CLAUDE.md` block and the
-  `.gitattributes` rule; `codex sync [--force]`). `amend`, `install`, `lock`, `build`, `push`, `version` also exist.
+- `codex update` is `poetry update`. Both `codex sync` and `codex fix` write the `pyproject.toml` standards.
 - `MultiProgram`/`SequentialProgram` hold a mutable list inside a frozen dataclass; programs are built then
   executed once.
 - On Windows, set `PYTHONUTF8=1` when running linters directly; the CLI switches its own output to UTF-8

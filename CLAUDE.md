@@ -1,7 +1,8 @@
 # CLAUDE.md
 
-ApexCodexPy (`codex` CLI): `codex fix` syncs a project's `pyproject.toml` with a standard ruff/mypy configuration without
-destroying comments (uses `tomlkit`); `codex sync` regenerates the GitHub workflows and adds the LF rule to `.gitattributes`; it also runs the lint/test toolchain.
+ApexCodexPy (`codex` CLI): `codex sync` and `codex fix` merge a standard ruff/mypy configuration into a project's
+`pyproject.toml` without destroying comments (uses `tomlkit`); `codex sync` also regenerates the GitHub workflows and adds
+the LF rule to `.gitattributes`. It also runs the lint/test toolchain.
 
 ## Commands
 
@@ -13,7 +14,7 @@ destroying comments (uses `tomlkit`); `codex sync` regenerates the GitHub workfl
 - Dev env: Poetry, Python >=3.13, `.venv` in the repo root (Windows: `.venv/Scripts/`)
 
 See [ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full architecture map (read it before changing code).
-Note the README is stale: `codex update` is `poetry update`; the `pyproject.toml` standards are synced by `codex fix`, the workflows by `codex sync`.
+`codex update` is `poetry update`. The `pyproject.toml` standards are written by `codex sync` and `codex fix`, the workflows by `codex sync`.
 
 ## Layout
 
@@ -62,7 +63,7 @@ Note the README is stale: `codex update` is `poetry update`; the `pyproject.toml
 ## Workflow rules
 
 - Never commit directly to `main`: create a branch first, then open a PR (CI runs on PRs to `main`).
-- `README.md` is stale (see docs/ARCHITECTURE.md "Gotchas"); update it when touching CLI commands.
+- Update `README.md` when touching CLI commands.
 
 <!-- apex-standards:start (managed by codex sync, do not edit) -->
 ## Shared rules

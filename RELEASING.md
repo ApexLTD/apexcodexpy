@@ -42,7 +42,8 @@ for the exact version and notes before creating the release.**
    then confirm the new version on PyPI with the `curl` command above.
 7. Nothing to refresh in this repo: `check_code.yml` has no codex version (CI installs the one locked in
    `poetry.lock`). Other repos pick the release up by bumping `apexcodexpy` in their lock; run `codex sync` there only
-   when the release changed generated output (workflows or the shared `CLAUDE.md` block).
+   when the release changed generated output (workflows, the shared `CLAUDE.md` block or the
+   `pyproject.toml` standards).
 
 ## If it fails
 

@@ -20,7 +20,8 @@ def _() -> None:
     name="sync",
     help=(
         "Regenerate the CI workflow files and the shared CLAUDE.md block, "
-        "and add the .gitattributes line-ending rule."
+        "add the .gitattributes line-ending rule and merge the shared standards "
+        "into pyproject.toml."
     ),
 )
 def _(

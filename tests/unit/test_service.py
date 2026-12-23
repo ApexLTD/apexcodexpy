@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import pytest
+
 from codex.infra.program import (
     BoundedProgram,
     ExternalProgram,
@@ -14,8 +16,6 @@ from codex.infra.tools import Poetry, PoetryRun
 
 if TYPE_CHECKING:
     from pathlib import Path
-
-    import pytest
 
 
 def commands(program: object) -> list[str]:
@@ -216,6 +216,69 @@ def test_sync_skips_package_workflow_without_pyproject(tmp_path: Path) -> None:
     Codex.target(tmp_path).sync(force=False).exit()
 
     assert not (tmp_path / ".github" / "workflows" / "package.yml").exists()
+
+
+def test_sync_writes_the_pyproject_standards(tmp_path: Path) -> None:
+    pyproject = tmp_path / "pyproject.toml"
+    pyproject.write_text("[project]\nname = 'x'\n", encoding="utf-8")
+
+    exit_code = Codex.target(tmp_path).sync(force=False).exit()
+
+    assert exit_code == 0
+    assert "strict = true" in pyproject.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("force", [False, True])
+def test_second_sync_leaves_pyproject_unchanged(tmp_path: Path, *, force: bool) -> None:
+    pyproject = tmp_path / "pyproject.toml"
+    pyproject.write_text("[project]\nname = 'x'\n", encoding="utf-8")
+    Codex.target(tmp_path).sync(force=False).exit()
+    first = pyproject.read_bytes()
+    assert b"strict = true" in first
+
+    exit_code = Codex.target(tmp_path).sync(force=force).exit()
+
+    assert exit_code == 0
+    assert pyproject.read_bytes() == first
+
+
+def test_sync_without_pyproject_does_not_create_one(tmp_path: Path) -> None:
+    exit_code = Codex.target(tmp_path).sync(force=False).exit()
+
+    assert exit_code == 0
+    assert not (tmp_path / "pyproject.toml").exists()
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        b"[tool\n",
+        b"[tool.codex]\nsmoke = true\nsmoke = true\n",
+        b'[tool.ruff.lint]\nselect = "E"\n',
+        b'[project]\nname = "\xff"\n',
+    ],
+)
+def test_sync_reports_a_pyproject_it_cannot_merge(
+    tmp_path: Path, content: bytes
+) -> None:
+    pyproject = tmp_path / "pyproject.toml"
+    pyproject.write_bytes(content)
+
+    exit_code = Codex.target(tmp_path).sync(force=False).exit()
+
+    assert exit_code == 1
+    assert pyproject.read_bytes() == content
+    assert (tmp_path / ".github" / "dependabot.yml").exists()
+
+
+def test_sync_accepts_a_pyproject_with_a_byte_order_mark(tmp_path: Path) -> None:
+    pyproject = tmp_path / "pyproject.toml"
+    pyproject.write_bytes(b'\xef\xbb\xbf[project]\nname = "x"\n')
+
+    exit_code = Codex.target(tmp_path).sync(force=False).exit()
+
+    assert exit_code == 0
+    assert "strict = true" in pyproject.read_text(encoding="utf-8")
 
 
 def test_dependent_steps_stop_on_failure_and_independent_ones_do_not(
