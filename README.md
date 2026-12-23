@@ -56,7 +56,8 @@ codex sync
 codex sync --force
 ```
 
-The `pyproject.toml` standards (ruff, mypy, coverage, deptry) are synchronized by `codex fix`.
+It also merges the `pyproject.toml` standards (ruff, mypy, coverage, deptry) when the project has that file; your own
+settings stay. `codex fix` merges them too.
 
 ### 2. Run Linting & Formatting checks
 
