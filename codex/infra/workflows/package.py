@@ -16,17 +16,39 @@ class PackageWorkflow(YamlWorkflow):
     name: str = "Package"
     path: Path = Path(".github") / "workflows" / "package.yml"
 
-    VERSION_SCRIPT = (
+    TAG_CHECK = (
         'VERSION="${TAG#v}"',
         'if ! [[ "$VERSION" =~ ^[0-9]+\\.[0-9]+\\.[0-9]+$ ]]; then',
         "  echo \"Release tag '$TAG' is not a valid version (expected vX.Y.Z).\" >&2",
         "  exit 1",
         "fi",
-        'poetry version "$VERSION"',
     )
 
     @property
     def standards(self) -> Yamler:
+        return self.standards_at(Path())
+
+    def standards_at(self, target: Path) -> Yamler:
+        tool = "Poetry"
+        install = "python -m pip install --upgrade pip poetry"
+        set_version = 'poetry version "$VERSION"'
+        build = "poetry build"
+        publish: dict[str, object] = {
+            "run": (
+                "poetry publish --username __token__ --password ${{ secrets.PYPI_KEY }}"
+            )
+        }
+
+        if (target / "uv.lock").exists():
+            tool = "uv"
+            install = "python -m pip install uv==0.14.0"
+            set_version = 'uv version --frozen "$VERSION"'
+            build = "uv build"
+            publish = {
+                "env": {"UV_PUBLISH_TOKEN": "${{ secrets.PYPI_KEY }}"},
+                "run": "uv publish",
+            }
+
         return Yamler.parse(
             {
                 "name": "Package and submit to PyPI",
@@ -47,22 +69,16 @@ class PackageWorkflow(YamlWorkflow):
                                 "with": {"python-version": Version.of_python()},
                             },
                             {
-                                "name": "Install Poetry",
-                                "run": "python -m pip install --upgrade pip poetry",
+                                "name": f"Install {tool}",
+                                "run": install,
                             },
                             {
                                 "name": "Set version from release tag",
                                 "env": {"TAG": "${{ github.event.release.tag_name }}"},
-                                "run": Yamler.literal(*self.VERSION_SCRIPT),
+                                "run": Yamler.literal(*self.TAG_CHECK, set_version),
                             },
-                            {"name": "Build package", "run": "poetry build"},
-                            {
-                                "name": "Publish package",
-                                "run": (
-                                    "poetry publish --username __token__ "
-                                    "--password ${{ secrets.PYPI_KEY }}"
-                                ),
-                            },
+                            {"name": "Build package", "run": build},
+                            {"name": "Publish package", **publish},
                         ],
                     }
                 },

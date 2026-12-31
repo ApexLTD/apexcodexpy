@@ -6,8 +6,8 @@ releases. `pyproject.toml` keeps the placeholder `0.0.0`; the tag is the only ve
 this way was `v0.9.0` (it rolled up all earlier 0.x.y automatic patch releases).
 
 The same flow is the standard for every Apex library: `codex sync` generates `package.yml` for a project with a
-`pyproject.toml` and no `Dockerfile`. In another library, read `apexcodexpy` as that package's name (including the
-PyPI URL in the commands below).
+`pyproject.toml` and no `Dockerfile`: with uv where the project has a `uv.lock`, with Poetry elsewhere. In another
+library, read `apexcodexpy` as that package's name (including the PyPI URL in the commands below).
 
 **PyPI uploads are permanent: a version can be yanked but never reused. Always get the user's explicit go-ahead
 for the exact version and notes before creating the release.**
@@ -41,8 +41,8 @@ for the exact version and notes before creating the release.**
    ```
    then confirm the new version on PyPI with the `curl` command above.
 7. Nothing to refresh in this repo: `check_code.yml` has no codex version (CI installs the one locked in
-   `poetry.lock`). Other repos pick the release up by bumping `apexcodexpy` in their lock; run `codex sync` there only
-   when the release changed generated output (workflows, the shared `CLAUDE.md` block or the
+   `uv.lock` where there is one, else in `poetry.lock`). Other repos pick the release up by bumping `apexcodexpy` in
+   their lock; run `codex sync` there only when the release changed generated output (workflows, the shared `CLAUDE.md` block or the
    `pyproject.toml` standards).
 
 ## If it fails
