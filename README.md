@@ -33,9 +33,29 @@ Since ApexCodexPy is available on PyPI, you can add it directly to your project 
 poetry add apexcodexpy --group dev
 ```
 
+With uv: `uv add --dev apexcodexpy`.
+
 ## 🛠 Usage
 
 All commands accept `--path/-p` to target a directory other than the current one.
+
+### uv or Poetry
+
+A project with a `uv.lock` uses uv, also when it has a `poetry.lock` too. Any other project uses Poetry. codex does not
+install uv itself: have it on the `PATH` (the `setup` action installs it in CI).
+
+| Command | Poetry | uv |
+|---|---|---|
+| `codex install` | `poetry install` | `uv sync --locked` |
+| `codex lock` | `poetry lock` | `uv lock` |
+| `codex update` | `poetry update` | `uv lock --upgrade`, then `uv sync` |
+| lock check in `codex lint` | `poetry check --strict` | `uv lock --check` |
+| tools of `lint`, `fix`, `test` | `poetry run` | `uv run --no-sync` |
+| requirements for `build` and integration tests | `poetry export` | `uv export --locked`, without dev dependencies |
+
+In a uv project `codex lint` and `codex test` also run `uv sync --check --frozen`. When the environment differs from
+`uv.lock`, every tool still runs, the command fails, and the output says to run `uv sync`. On Windows, run that
+yourself when codex is the package to update: it cannot replace the `codex.exe` it runs from.
 
 ### 1. Synchronize Configuration
 
@@ -61,7 +81,7 @@ settings stay. `codex fix` merges them too.
 
 ### 2. Run Linting & Formatting checks
 
-Runs `poetry check`, `ruff format --check`, `deptry`, `ruff check` and `mypy`.
+Runs `poetry check` (`uv lock --check` with uv), `ruff format --check`, `deptry`, `ruff check` and `mypy`.
 
 ```sh
 # Standard run (verbose)
@@ -147,9 +167,9 @@ The tools run with compact flags (e.g. `ruff check --output-format=concise`, `my
 ### 5. Dependencies
 
 ```sh
-codex install   # install pip/poetry and project dependencies
-codex lock      # poetry lock
-codex update    # poetry update
+codex install   # install project dependencies (with Poetry, pip and Poetry first)
+codex lock      # poetry lock / uv lock
+codex update    # poetry update / uv lock --upgrade and uv sync
 ```
 
 ### 6. Docker
