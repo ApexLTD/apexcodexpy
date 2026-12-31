@@ -592,3 +592,37 @@ def test_ci_run_of_a_uv_project_installs_first(
 
     assert exit_code == 0
     assert ran[0] == f"uv sync --project {uv_project} --locked"
+
+
+@pytest.mark.parametrize("failing", ["", "uv export"])
+def test_uv_build_exports_then_runs_docker(
+    uv_project: Path, monkeypatch: pytest.MonkeyPatch, failing: str
+) -> None:
+    ran = record(monkeypatch, failing=failing)
+    monkeypatch.setattr(Git, "revision", lambda *_, **__: "abc1234")
+
+    exit_code = Codex.target(uv_project).build("app:1").exit()
+
+    expected = [f"uv export --project {uv_project}"]
+    if not failing:
+        expected.append("docker build")
+    assert (exit_code == 0) is not bool(failing)
+    assert len(ran) == len(expected)
+    assert all(map(str.startswith, ran, expected))
+
+
+@pytest.mark.parametrize("failing", ["uv export", "pytest", "docker build"])
+def test_uv_requirements_are_removed_also_after_a_failure(
+    uv_project: Path, monkeypatch: pytest.MonkeyPatch, failing: str
+) -> None:
+    requirements = uv_project / "requirements.txt"
+    requirements.write_text("x", encoding="utf-8")
+    record(monkeypatch, failing=failing)
+    monkeypatch.setattr(Git, "revision", lambda *_, **__: "abc1234")
+    tools = CodexTools(uv_project)
+    program = tools.build("app:1") if failing == "docker build" else tools.integration()
+
+    exit_code = program.execute().exit()
+
+    assert exit_code != 0
+    assert not requirements.exists()
