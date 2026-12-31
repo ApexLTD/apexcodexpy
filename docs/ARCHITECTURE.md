@@ -169,8 +169,8 @@ in the chain, `reporter_for(ai=ai)`), and any new tool flag must be verified aga
   The step exposes `deploy` as a job output, and `sync` adds `if: needs.build.outputs.deploy == 'true'` to every
   other job that needs `build` (the project's own deploy job), so change-only-tests merges build but never deploy.
 - `sync` compares content before writing and reports "Already up to date" without touching the file, so a
-  hand-written file whose content already equals the generated one keeps no "Auto Generated" header (this is why
-  this repo's own `package.yml` has none). `--force` rewrites it with the header.
+  hand-written file whose content already equals the generated one keeps no "Auto Generated" header. `--force`
+  rewrites it with the header.
 - Unit tests live in `tests/unit` (merge, `Command`, workflows, tool command lines, run/skip semantics, console);
   integration and behaviour suites are still placeholders. Add a regression test with every fix, and check that it
   fails on the old code.

@@ -11,7 +11,7 @@ the LF rule to `.gitattributes`. It also runs the lint/test toolchain.
   `codex test unit|integration|behaviour [--ci|--ai]`, plus `install`, `lock`, `update` (= `poetry update`, or `uv lock --upgrade` and `uv sync`), `build`,
   `smoke --tag` (start the built image and check `/openapi.json`), `push`, `amend`, `version`. All take `--path/-p`. `--ai` (or `CODEX_AI=1`) gives compact output for agents and works
   on every command except `version` and `amend`.
-- Dev env: Poetry, Python >=3.13, `.venv` in the repo root (Windows: `.venv/Scripts/`)
+- Dev env: uv (`uv sync`), Python >=3.13, `.venv` in the repo root (Windows: `.venv/Scripts/`)
 
 See [ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full architecture map (read it before changing code).
 A project with a `uv.lock` uses uv, any other Poetry (table in the README). The `pyproject.toml` standards are written by `codex sync` and `codex fix`, the workflows by `codex sync`.

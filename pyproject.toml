@@ -1,37 +1,28 @@
+[build-system]
+build-backend = "uv_build"
+requires = [ "uv-build>=0.14,<0.15" ]
+
 [project]
 name = "apexcodexpy"
 version = "0.0.0"
 description = "The Non-Destructive Configuration Steward for Python Projects."
 readme = "README.md"
+license-files = [ "LICENSE" ]
 authors = [
     { name = "Apex Dev", email = "dev@apex.ge" },
 ]
 requires-python = ">=3.13,<4"
-dynamic = [
-    "dependencies",
-]
+dependencies = [ "deptry", "mypy", "pyproject-fmt", "ruamel-yaml", "ruff", "tomlkit", "typer" ]
 
 [project.scripts]
 codex = "codex.runner:cli"
 
-[tool.poetry]
-packages = [
-    { include = "codex" },
-]
+[dependency-groups]
+dev = [ "behave", "pytest", "pytest-cov" ]
 
-[tool.poetry.dependencies]
-deptry = "*"
-mypy = "*"
-pyproject-fmt = "*"
-ruamel-yaml = "*"
-ruff = "*"
-tomlkit = "*"
-typer = "*"
-
-[tool.poetry.group.dev.dependencies]
-behave = "*"
-pytest = "*"
-pytest-cov = "*"
+[tool.uv.build-backend]
+module-name = "codex"
+module-root = ""
 
 [tool.ruff]
 extend-exclude = [
