@@ -1,4 +1,5 @@
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -470,3 +471,122 @@ def test_codex_sync_fails_on_a_bad_setting_of_a_service(tmp_path: Path) -> None:
 
     assert exit_code == 1
     assert not (tmp_path / ".github" / "workflows" / "build_code.yml").exists()
+
+
+def _sync_library(project: Path) -> list[str]:
+    results = [
+        workflow.sync(project).execute()
+        for workflow in (DependabotWorkflow(), PackageWorkflow())
+    ]
+
+    return [str(getattr(result, "stdout", "")) for result in results]
+
+
+def _ecosystem(project: Path) -> str:
+    content = (project / ".github" / "dependabot.yml").read_text(encoding="utf-8")
+
+    return str(YAML(typ="safe").load(content)["updates"][0]["package-ecosystem"])
+
+
+def _publish_steps(project: Path) -> list[dict[str, Any]]:
+    content = (project / ".github" / "workflows" / "package.yml").read_text(
+        encoding="utf-8"
+    )
+
+    return YAML(typ="safe").load(content)["jobs"]["publish"]["steps"]  # type: ignore[no-any-return]
+
+
+@pytest.mark.parametrize("locks", [["uv.lock"], ["uv.lock", "poetry.lock"]])
+def test_project_with_a_uv_lock_is_updated_and_published_with_uv(
+    tmp_path: Path, locks: list[str]
+) -> None:
+    for lock in locks:
+        (tmp_path / lock).touch()
+
+    _sync_library(tmp_path)
+
+    assert _ecosystem(tmp_path) == "uv"
+    install, version, build, publish = _publish_steps(tmp_path)[2:]
+    assert install == {"name": "Install uv", "run": "python -m pip install uv==0.14.0"}
+    assert version["name"] == "Set version from release tag"
+    assert version["run"].splitlines()[-1] == 'uv version --frozen "$VERSION"'
+    assert build == {"name": "Build package", "run": "uv build"}
+    assert publish == {
+        "name": "Publish package",
+        "env": {"UV_PUBLISH_TOKEN": "${{ secrets.PYPI_KEY }}"},
+        "run": "uv publish",
+    }
+
+
+@pytest.mark.parametrize("locks", [[], ["poetry.lock"]])
+def test_project_without_a_uv_lock_stays_on_poetry(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, locks: list[str]
+) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    for lock in locks:
+        (project / lock).touch()
+    (tmp_path / "uv.lock").touch()
+    monkeypatch.chdir(tmp_path)
+
+    _sync_library(project)
+
+    assert _ecosystem(project) == "pip"
+    steps = _publish_steps(project)[2:]
+    assert steps[0]["name"] == "Install Poetry"
+    assert steps[1]["run"].splitlines()[-1] == 'poetry version "$VERSION"'
+    assert steps[2]["run"] == "poetry build"
+    assert steps[3]["run"].startswith("poetry publish ")
+
+
+def test_sync_switches_a_project_to_uv_once(tmp_path: Path) -> None:
+    _sync_library(tmp_path)
+    (tmp_path / "uv.lock").touch()
+
+    switched = _sync_library(tmp_path)
+    again = _sync_library(tmp_path)
+
+    assert switched == ["Workflow succeeded!\n"] * 2
+    assert again == ["Already up to date.\n"] * 2
+    assert _ecosystem(tmp_path) == "uv"
+
+
+@pytest.mark.parametrize(
+    ("tag", "called"),
+    [
+        ("v9.8.7", "version --frozen 9.8.7"),
+        ("9.8", ""),
+        ("v9.8", ""),
+        ("v9.8.7rc1", ""),
+        ("release-9.8.7", ""),
+    ],
+)
+def test_uv_version_is_set_only_from_a_valid_release_tag(
+    tmp_path: Path, tag: str, called: str
+) -> None:
+    (tmp_path / "uv.lock").touch()
+    _sync_library(tmp_path)
+    script = _publish_steps(tmp_path)[3]["run"]
+
+    result = subprocess.run(
+        [BASH, "-ec", 'uv() { echo "$@"; }\n' + script],
+        env={**os.environ, "TAG": tag},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert result.stdout.strip() == called
+    assert result.returncode == (0 if called else 1)
+
+
+def test_setup_action_and_package_workflow_install_the_same_uv(tmp_path: Path) -> None:
+    action = Path(__file__).parents[2] / "setup" / "action.yml"
+    (tmp_path / "uv.lock").touch()
+    _sync_library(tmp_path)
+
+    in_action = re.findall(r"uv==[\d.]+", action.read_text(encoding="utf-8"))
+    in_package = re.findall(r"uv==[\d.]+", _publish_steps(tmp_path)[2]["run"])
+
+    assert in_action == in_package
+    assert len(in_package) == 1

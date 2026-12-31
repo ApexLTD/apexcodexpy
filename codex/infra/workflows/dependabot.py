@@ -15,21 +15,26 @@ class DependabotWorkflow(YamlWorkflow):
 
     @property
     def standards(self) -> Yamler:
+        return self.standards_at(Path())
+
+    def standards_at(self, target: Path) -> Yamler:
+        ecosystem = "uv" if (target / "uv.lock").exists() else "pip"
+
         return Yamler.parse(
             {
                 "version": 2,
                 "updates": [
-                    self._pip_config().as_mapping(),
+                    self._python_config(ecosystem).as_mapping(),
                     self._gh_actions_config().as_mapping(),
                 ],
             }
         )
 
     @staticmethod
-    def _pip_config() -> Yamler:
+    def _python_config(ecosystem: str) -> Yamler:
         return Yamler.parse(
             {
-                "package-ecosystem": "pip",
+                "package-ecosystem": ecosystem,
                 "directory": "/",
                 "schedule": {
                     "interval": "weekly",
