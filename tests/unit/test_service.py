@@ -12,7 +12,7 @@ from codex.infra.program import (
 )
 from codex.infra.result import ProgramResult
 from codex.infra.service import CiCodex, Codex, CodexTools, Git
-from codex.infra.tools import Poetry, PoetryRun
+from codex.infra.tools import Poetry, ProjectRun, Uv
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -30,7 +30,7 @@ def commands(program: object) -> list[str]:
             *commands(program.action),
             *commands(program.after),
         ]
-    if isinstance(program, PoetryRun):
+    if isinstance(program, ProjectRun):
         return commands(program.program)
 
     return []
@@ -423,3 +423,206 @@ def test_without_ai_dependency_and_build_commands_are_unchanged(tmp_path: Path) 
     ]
 
     assert not any("--no-ansi" in line or "--progress" in line for line in run)
+
+
+@pytest.fixture
+def uv_project(tmp_path: Path) -> Path:
+    path = tmp_path / "uv"
+    path.mkdir()
+    path.joinpath("uv.lock").touch()
+
+    return path
+
+
+@pytest.mark.parametrize("locks", [["uv.lock"], ["uv.lock", "poetry.lock"]])
+def test_project_with_a_uv_lock_is_linted_with_uv(
+    tmp_path: Path, locks: list[str]
+) -> None:
+    for lock in locks:
+        tmp_path.joinpath(lock).touch()
+    on = f"--project {tmp_path}"
+    run = f"uv run --no-sync {on}"
+
+    assert commands(CodexTools(tmp_path).lint()) == [
+        f"uv sync {on} --check --frozen",
+        f"uv lock {on} --check",
+        f"{run} ruff format {tmp_path} --check",
+        f"{run} deptry {tmp_path}",
+        f"{run} ruff check {tmp_path}",
+        f"{run} mypy {tmp_path}",
+    ]
+
+
+@pytest.mark.parametrize("locks", [[], ["poetry.lock"]])
+def test_project_without_a_uv_lock_stays_on_poetry(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, locks: list[str]
+) -> None:
+    # The target decides, not the current directory.
+    tmp_path.joinpath("uv.lock").touch()
+    monkeypatch.chdir(tmp_path)
+    target = tmp_path / "other"
+    target.mkdir()
+    for lock in locks:
+        target.joinpath(lock).touch()
+    tools = CodexTools(target)
+
+    lines = [
+        line
+        for program in (
+            tools.install(),
+            tools.lock(),
+            tools.update(),
+            tools.lint(),
+            tools.fix(),
+            tools.unit(),
+            tools.behaviour(),
+            tools.integration(),
+        )
+        for line in commands(program)
+    ]
+
+    assert not any(line.startswith("uv ") for line in lines)
+    assert "poetry install" in lines
+    assert f"poetry run poetry check --project={target} --strict" in lines
+
+
+def test_uv_fixes_and_tests_without_updating_the_environment(
+    uv_project: Path,
+) -> None:
+    tools = CodexTools(uv_project)
+    run = f"uv run --no-sync --project {uv_project} "
+    check = f"uv sync --project {uv_project} --check --frozen"
+
+    fix = commands(tools.fix())
+    unit = commands(tools.unit())
+    behaviour = commands(tools.behaviour())
+    integration = commands(tools.integration())
+
+    assert len(fix) == 3
+    assert all(line.startswith(run) for line in fix)
+    assert unit[0] == check
+    assert unit[1].startswith(f"{run}pytest ")
+    assert behaviour[0] == check
+    assert behaviour[1].startswith(f"{run}behave ")
+    assert integration[1] == check
+    assert integration[2].startswith(f"{run}pytest ")
+
+
+def test_uv_installs_locks_and_updates_the_target(uv_project: Path) -> None:
+    tools = CodexTools(uv_project)
+    on = f"--project {uv_project}"
+
+    assert commands(tools.install()) == [f"uv sync {on} --locked"]
+    assert commands(tools.lock()) == [f"uv lock {on}"]
+    assert commands(tools.update()) == [f"uv lock {on} --upgrade", f"uv sync {on}"]
+
+
+def test_uv_exports_the_locked_runtime_requirements(uv_project: Path) -> None:
+    export = commands(CodexTools(uv_project).integration())[0]
+
+    assert export == (
+        f"uv export --project {uv_project} --locked --no-dev --no-emit-project "
+        f"--no-hashes --no-annotate --no-header -o {uv_project / 'requirements.txt'}"
+    )
+
+
+def test_uv_keeps_a_folder_with_spaces_as_one_argument(tmp_path: Path) -> None:
+    target = tmp_path / "my project"
+
+    command = list(Uv(on=target).export().before.sub_programs[0].command)  # type: ignore[attr-defined]
+
+    assert str(target) in command
+    assert str(target / "requirements.txt") in command
+
+
+def test_ai_uv_commands_disable_color(uv_project: Path) -> None:
+    tools = CodexTools(uv_project, ai=True)
+
+    lines = [
+        *commands(tools.install()),
+        *commands(tools.lock()),
+        *commands(tools.update()),
+        *commands(tools.lint())[:2],
+        commands(tools.integration())[0],
+    ]
+
+    assert all(line.endswith(" --color=never") for line in lines)
+    assert "--color" not in " ".join(commands(CodexTools(uv_project).lint()))
+
+
+def record(monkeypatch: pytest.MonkeyPatch, *, failing: str = "") -> list[str]:
+    ran: list[str] = []
+
+    def execute(self: ExternalProgram) -> ProgramResult:
+        ran.append(str(self.command))
+        result = ProgramResult(name=self.name)
+
+        return result.fail() if failing and failing in ran[-1] else result
+
+    monkeypatch.setattr(ExternalProgram, "execute", execute)
+
+    return ran
+
+
+@pytest.mark.parametrize(
+    ("command", "tools_run"),
+    [("lint", 5), ("unit", 1), ("behaviour", 1), ("integration", 2)],
+)
+def test_outdated_environment_runs_every_tool_and_ends_red(
+    uv_project: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    command: str,
+    tools_run: int,
+) -> None:
+    ran = record(monkeypatch, failing="--check --frozen")
+
+    exit_code = getattr(Codex.target(uv_project), command)().exit()
+
+    assert exit_code != 0
+    assert len([line for line in ran if "--check --frozen" not in line]) == tools_run
+
+
+@pytest.mark.parametrize("command", ["lint", "unit", "behaviour", "integration"])
+def test_ci_run_of_a_uv_project_installs_first(
+    uv_project: Path, monkeypatch: pytest.MonkeyPatch, command: str
+) -> None:
+    ran = record(monkeypatch)
+
+    exit_code = getattr(Codex.target(uv_project).ci(on=True), command)().exit()
+
+    assert exit_code == 0
+    assert ran[0] == f"uv sync --project {uv_project} --locked"
+
+
+@pytest.mark.parametrize("failing", ["", "uv export"])
+def test_uv_build_exports_then_runs_docker(
+    uv_project: Path, monkeypatch: pytest.MonkeyPatch, failing: str
+) -> None:
+    ran = record(monkeypatch, failing=failing)
+    monkeypatch.setattr(Git, "revision", lambda *_, **__: "abc1234")
+
+    exit_code = Codex.target(uv_project).build("app:1").exit()
+
+    expected = [f"uv export --project {uv_project}"]
+    if not failing:
+        expected.append("docker build")
+    assert (exit_code == 0) is not bool(failing)
+    assert len(ran) == len(expected)
+    assert all(map(str.startswith, ran, expected))
+
+
+@pytest.mark.parametrize("failing", ["uv export", "pytest", "docker build"])
+def test_uv_requirements_are_removed_also_after_a_failure(
+    uv_project: Path, monkeypatch: pytest.MonkeyPatch, failing: str
+) -> None:
+    requirements = uv_project / "requirements.txt"
+    requirements.write_text("x", encoding="utf-8")
+    record(monkeypatch, failing=failing)
+    monkeypatch.setattr(Git, "revision", lambda *_, **__: "abc1234")
+    tools = CodexTools(uv_project)
+    program = tools.build("app:1") if failing == "docker build" else tools.integration()
+
+    exit_code = program.execute().exit()
+
+    assert exit_code != 0
+    assert not requirements.exists()

@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from codex.infra.program import Command, ExternalProgram
-from codex.infra.tools import PoetryProgram, PoetryRun, VirtualEnv
+from codex.infra.tools import ProjectProgram, ProjectRun, VirtualEnv
 
 PRINT_ENVIRONMENT = """
 import os
@@ -37,17 +37,18 @@ def use(venv: VirtualEnv, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(VirtualEnv, "current", lambda: venv)
 
 
-def program(tmp_path: Path) -> PoetryProgram:
+def program(tmp_path: Path, project: Path | None = None) -> ProjectProgram:
     """Print 'direct' or 'poetry', depending on which command is started."""
     direct = tmp_path / "direct.py"
     direct.write_text("print('direct')")
     poetry = tmp_path / "poetry.py"
     poetry.write_text("print('poetry')")
 
-    return PoetryProgram(
+    return ProjectProgram(
         name="tool",
         command=Command("python").append(poetry),
         tool=Command("python").append(direct),
+        project=project,
     )
 
 
@@ -161,10 +162,33 @@ def test_missing_direct_tool_is_a_failed_step(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     use(venv, monkeypatch)
-    run = PoetryRun().attach(
+    run = ProjectRun().attach(
         ExternalProgram(name="tool", command=Command("no-such-tool-anywhere"))
     )
 
     exit_code = run.execute().exit()
 
     assert exit_code != 0
+
+
+@pytest.mark.parametrize(
+    ("environment_of", "expected"), [("target", "direct"), ("cwd", "uv")]
+)
+def test_uv_project_is_judged_by_the_target(
+    tmp_path: Path,
+    project: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    environment_of: str,
+    expected: str,
+) -> None:
+    target = tmp_path / "target"
+    target.mkdir()
+    target.joinpath("pyproject.toml").touch()
+    path = {"target": target, "cwd": project}[environment_of] / ".venv"
+    use(VirtualEnv(path, path / "scripts"), monkeypatch)
+    wrapped = program(tmp_path, project=target)
+    (tmp_path / "poetry.py").write_text("print('uv')")
+
+    result = wrapped.execute()
+
+    assert result.stdout.strip() == expected

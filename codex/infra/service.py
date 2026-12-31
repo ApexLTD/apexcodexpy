@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from codex.infra.claude_md import ClaudeMdBlock
 from codex.infra.git_attributes import GitAttributesRule
 from codex.infra.program import (
+    BoundedProgram,
     Command,
     Executable,
     ExternalProgram,
@@ -22,10 +23,11 @@ from codex.infra.tools import (
     MyPy,
     Pip,
     Poetry,
-    PoetryRun,
+    ProjectRun,
     PyprojectFmt,
     Pytest,
     Ruff,
+    Uv,
     Version,
 )
 from codex.infra.workflows import (
@@ -185,19 +187,40 @@ class CodexTools:
             and not self.target.joinpath("Dockerfile").exists()
         )
 
+    @property
+    def uses_uv(self) -> bool:
+        return Uv.is_used_by(self.target)
+
+    @property
+    def uv(self) -> Uv:
+        return Uv(on=self.target, ai=self.ai)
+
     def lock(self) -> Executable:
+        if self.uses_uv:
+            return ExternalProgram(name="lock", command=self.uv.lock())
+
         return ExternalProgram(
             name="lock",
             command=Poetry().lock().append("--no-ansi" if self.ai else None),
         )
 
     def update(self) -> Executable:
+        if self.uses_uv:
+            return (
+                SequentialProgram()
+                .attach(ExternalProgram(name="update", command=self.uv.upgrade()))
+                .attach(ExternalProgram(name="sync", command=self.uv.sync()))
+            )
+
         return ExternalProgram(
             name="update",
             command=Poetry().update().append("--no-ansi" if self.ai else None),
         )
 
     def install(self) -> Executable:
+        if self.uses_uv:
+            return ExternalProgram(name="dependencies", command=self.uv.install())
+
         return (
             SequentialProgram()
             .attach(
@@ -214,10 +237,27 @@ class CodexTools:
             )
         )
 
+    def _run(self, *, check: bool = False) -> ProjectRun:
+        if not self.uses_uv:
+            return ProjectRun()
+
+        run = ProjectRun(self.uv)
+
+        if check:
+            # Not through `uv run`: it reports on the environment, it is not in it.
+            run.program.attach(
+                ExternalProgram(name="environment", command=self.uv.check_environment())
+            )
+
+        return run
+
     def lint(self) -> Executable:
-        return (
-            PoetryRun()
-            .attach(
+        run = self._run(check=True)
+
+        if self.uses_uv:
+            run.program.attach(ExternalProgram(name="uv", command=self.uv.lint()))
+        else:
+            run.attach(
                 ExternalProgram(
                     name="poetry",
                     command=Poetry()
@@ -225,7 +265,9 @@ class CodexTools:
                     .append("--no-ansi" if self.ai else None),
                 )
             )
-            .attach(
+
+        return (
+            run.attach(
                 ExternalProgram(
                     name="black",
                     command=(
@@ -273,7 +315,7 @@ class CodexTools:
             MultiProgram()
             .attach(PyProjectToml().sync(self.target))
             .attach(
-                PoetryRun()
+                self._run()
                 .attach(
                     ExternalProgram(
                         name="pyproject-fmt",
@@ -302,7 +344,7 @@ class CodexTools:
         )
 
     def unit(self, *, in_ci: bool = False) -> Executable:
-        return PoetryRun().attach(
+        return self._run(check=True).attach(
             ExternalProgram(
                 name="test",
                 command=(
@@ -320,7 +362,7 @@ class CodexTools:
         )
 
     def behaviour(self, *, in_ci: bool = False) -> Executable:
-        return PoetryRun().attach(
+        return self._run(check=True).attach(
             ExternalProgram(
                 name="behave",
                 command=(
@@ -334,45 +376,43 @@ class CodexTools:
         )
 
     def integration(self) -> Executable:
-        return (
-            Poetry()
-            .export(self.target, ai=self.ai)
-            .attach(
-                PoetryRun().attach(
-                    ExternalProgram(
-                        name="test",
-                        command=(
-                            Pytest.integration(self.target)
-                            .run()
-                            .append(_COMPACT_PYTEST if self.ai else None)
-                        ),
-                    )
+        return self._export().attach(
+            self._run(check=True).attach(
+                ExternalProgram(
+                    name="test",
+                    command=(
+                        Pytest.integration(self.target)
+                        .run()
+                        .append(_COMPACT_PYTEST if self.ai else None)
+                    ),
                 )
             )
         )
 
     def build(self, tag: str) -> Executable:
-        return (
-            Poetry()
-            .export(self.target, ai=self.ai)
-            .attach(
-                LazyExecutable(
-                    lambda: ExternalProgram(
-                        name="build",
-                        command=(
-                            Command("docker build")
-                            .flag(tag=True)
-                            .append(tag.lower())
-                            .append("--progress=plain" if self.ai else None)
-                            .flag(build_arg=True)
-                            .with_a(RELEASE=Git().revision() or str(int(time())))
-                            .append(self.target)
-                        ),
-                    ).execute(),
+        return self._export().attach(
+            LazyExecutable(
+                lambda: ExternalProgram(
                     name="build",
-                )
+                    command=(
+                        Command("docker build")
+                        .flag(tag=True)
+                        .append(tag.lower())
+                        .append("--progress=plain" if self.ai else None)
+                        .flag(build_arg=True)
+                        .with_a(RELEASE=Git().revision() or str(int(time())))
+                        .append(self.target)
+                    ),
+                ).execute(),
+                name="build",
             )
         )
+
+    def _export(self) -> BoundedProgram:
+        if self.uses_uv:
+            return self.uv.export()
+
+        return Poetry().export(self.target, ai=self.ai)
 
     def smoke(self, tag: str) -> Executable:
         return SmokeTest(image=tag.lower(), target=self.target).program()

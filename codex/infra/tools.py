@@ -76,6 +76,64 @@ class Poetry:
         )
 
 
+@dataclass(frozen=True, kw_only=True)
+class Uv:
+    """Commands for a project with a uv.lock; each one names that project."""
+
+    on: Path
+
+    ai: bool = False
+
+    @staticmethod
+    def is_used_by(project: Path) -> bool:
+        return project.joinpath("uv.lock").is_file()
+
+    def install(self) -> Command:
+        return self._plain(self._command("uv sync").flag(locked=True))
+
+    def lock(self) -> Command:
+        return self._plain(self._command("uv lock"))
+
+    def upgrade(self) -> Command:
+        return self._plain(self._command("uv lock").flag(upgrade=True))
+
+    def sync(self) -> Command:
+        return self._plain(self._command("uv sync"))
+
+    def lint(self) -> Command:
+        return self._plain(self._command("uv lock").flag(check=True))
+
+    def check_environment(self) -> Command:
+        """Fail when the environment differs from the lock; change nothing."""
+        return self._plain(self._command("uv sync").flag(check=True, frozen=True))
+
+    def run(self, program: Command) -> Command:
+        return self._command("uv run", "--no-sync").extend(program)
+
+    def export(self) -> BoundedProgram:
+        requirements = self.on / "requirements.txt"
+        command = (
+            self._command("uv export")
+            .flag(locked=True, no_dev=True, no_emit_project=True)
+            .flag(no_hashes=True, no_annotate=True, no_header=True)
+            .append("-o")
+            .append(requirements)
+        )
+
+        return (
+            BoundedProgram()
+            .setup(ExternalProgram(name="export", command=self._plain(command)))
+            .teardown(LazyExecutable(lambda: _remove(requirements, "teardown")))
+        )
+
+    def _command(self, name: str, *options: str) -> Command:
+        # Appended as a Path, so that a folder with spaces stays one argument.
+        return Command(name).extend(options).append("--project").append(self.on)
+
+    def _plain(self, command: Command) -> Command:
+        return command.append("--color=never" if self.ai else None)
+
+
 def _remove(path: Path, name: str) -> ProgramResult:
     path.unlink(missing_ok=True)
 
@@ -114,20 +172,22 @@ class VirtualEnv:
 
 
 @dataclass(frozen=True)
-class PoetryProgram(ExternalProgram):
+class ProjectProgram(ExternalProgram):
     """
-    Runs a tool in the environment of the project in the current directory.
+    Runs a tool in the environment of a project, by default the current directory.
 
-    Starting Poetry takes longer than most tools, so it is left out when this
-    process already runs in that environment.
+    Starting Poetry or uv takes longer than some tools, so it is left out when
+    this process already runs in that environment.
     """
 
     tool: Command = field(kw_only=True)
 
+    project: Path | None = field(default=None, kw_only=True)
+
     def execute(self) -> ProgramResult:
         venv = VirtualEnv.current()
 
-        if not venv.is_used_by(Path.cwd()):
+        if not venv.is_used_by(self.project or Path.cwd()):
             return super().execute()
 
         return ExternalProgram(
@@ -138,15 +198,22 @@ class PoetryProgram(ExternalProgram):
 
 
 @dataclass(frozen=True)
-class PoetryRun:
+class ProjectRun:
+    """Runs tools through uv when it is given, otherwise through Poetry."""
+
+    uv: Uv | None = None
+
     program: MultiProgram = field(init=False, default_factory=MultiProgram)
 
-    def attach(self, program: ExternalProgram) -> PoetryRun:
+    def attach(self, program: ExternalProgram) -> ProjectRun:
+        wrapper = self.uv or Poetry()
+
         self.program.attach(
-            PoetryProgram(
+            ProjectProgram(
                 name=program.name,
-                command=Poetry().run(program.command),
+                command=wrapper.run(program.command),
                 tool=program.command,
+                project=self.uv.on if self.uv else None,
             )
         )
 
