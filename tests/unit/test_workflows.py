@@ -1,4 +1,5 @@
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -557,6 +558,7 @@ def test_sync_switches_a_project_to_uv_once(tmp_path: Path) -> None:
         ("9.8", ""),
         ("v9.8", ""),
         ("v9.8.7rc1", ""),
+        ("release-9.8.7", ""),
     ],
 )
 def test_uv_version_is_set_only_from_a_valid_release_tag(
@@ -576,3 +578,15 @@ def test_uv_version_is_set_only_from_a_valid_release_tag(
 
     assert result.stdout.strip() == called
     assert result.returncode == (0 if called else 1)
+
+
+def test_setup_action_and_package_workflow_install_the_same_uv(tmp_path: Path) -> None:
+    action = Path(__file__).parents[2] / "setup" / "action.yml"
+    (tmp_path / "uv.lock").touch()
+    _sync_library(tmp_path)
+
+    in_action = re.findall(r"uv==[\d.]+", action.read_text(encoding="utf-8"))
+    in_package = re.findall(r"uv==[\d.]+", _publish_steps(tmp_path)[2]["run"])
+
+    assert in_action == in_package
+    assert len(in_package) == 1

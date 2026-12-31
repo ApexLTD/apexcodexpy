@@ -33,7 +33,8 @@ for the exact version and notes before creating the release.**
    ```sh
    gh release create vX.Y.Z --target main --title "X.Y.Z" --notes-file <notes-file>
    ```
-   The tag must match `vX.Y.Z` exactly (the workflow rejects anything else before building).
+   Tag it `vX.Y.Z`. The workflow also accepts a tag without the `v` (for example `9.8.7`), but use `vX.Y.Z` anyway;
+   anything else is rejected before building.
 6. Watch the run and verify:
    ```sh
    gh run list --workflow package.yml --limit 1
@@ -42,8 +43,8 @@ for the exact version and notes before creating the release.**
    then confirm the new version on PyPI with the `curl` command above.
 7. Nothing to refresh in this repo: `check_code.yml` has no codex version (CI installs the one locked in
    `uv.lock` where there is one, else in `poetry.lock`). Other repos pick the release up by bumping `apexcodexpy` in
-   their lock; run `codex sync` there only when the release changed generated output (workflows, the shared `CLAUDE.md` block or the
-   `pyproject.toml` standards).
+   their lock; run `codex sync` there only when the release changed generated output (workflows, the shared
+   `CLAUDE.md` block or the `pyproject.toml` standards).
 
 ## If it fails
 
