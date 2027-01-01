@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from codex.infra.program import Command, ExternalProgram
-from codex.infra.tools import ProjectProgram, ProjectRun, VirtualEnv
+from codex.infra.tools import ProjectProgram, ProjectRun, Uv, VirtualEnv
 
 PRINT_ENVIRONMENT = """
 import os
@@ -38,17 +38,17 @@ def use(venv: VirtualEnv, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def program(tmp_path: Path, project: Path | None = None) -> ProjectProgram:
-    """Print 'direct' or 'poetry', depending on which command is started."""
+    """Print 'direct' or 'uv', depending on which command is started."""
     direct = tmp_path / "direct.py"
     direct.write_text("print('direct')")
-    poetry = tmp_path / "poetry.py"
-    poetry.write_text("print('poetry')")
+    wrapper = tmp_path / "wrapper.py"
+    wrapper.write_text("print('uv')")
 
     return ProjectProgram(
         name="tool",
-        command=Command("python").append(poetry),
+        command=Command("python").append(wrapper),
         tool=Command("python").append(direct),
-        project=project,
+        project=project or Path.cwd(),
     )
 
 
@@ -64,7 +64,7 @@ def test_tool_starts_directly_in_the_environment_of_the_project(
     assert result.stdout.strip() == "direct"
 
 
-def test_tool_goes_through_poetry_in_any_other_environment(
+def test_tool_goes_through_uv_in_any_other_environment(
     tmp_path: Path,
     project: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -74,7 +74,7 @@ def test_tool_goes_through_poetry_in_any_other_environment(
 
     result = program(tmp_path).execute()
 
-    assert result.stdout.strip() == "poetry"
+    assert result.stdout.strip() == "uv"
 
 
 def test_environment_is_used_by_its_project(project: Path, venv: VirtualEnv) -> None:
@@ -121,7 +121,7 @@ def test_environment_is_not_used_without_a_project(
     assert not venv.is_used_by(project)
 
 
-def test_direct_tool_gets_the_variables_of_poetry_run(
+def test_direct_tool_gets_the_variables_of_uv_run(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -162,7 +162,7 @@ def test_missing_direct_tool_is_a_failed_step(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     use(venv, monkeypatch)
-    run = ProjectRun().attach(
+    run = ProjectRun(Uv(on=Path.cwd())).attach(
         ExternalProgram(name="tool", command=Command("no-such-tool-anywhere"))
     )
 
@@ -186,9 +186,7 @@ def test_uv_project_is_judged_by_the_target(
     target.joinpath("pyproject.toml").touch()
     path = {"target": target, "cwd": project}[environment_of] / ".venv"
     use(VirtualEnv(path, path / "scripts"), monkeypatch)
-    wrapped = program(tmp_path, project=target)
-    (tmp_path / "poetry.py").write_text("print('uv')")
 
-    result = wrapped.execute()
+    result = program(tmp_path, project=target).execute()
 
     assert result.stdout.strip() == expected

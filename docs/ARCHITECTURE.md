@@ -7,7 +7,7 @@ runner.cli()                      codex/runner.py
   └─ typer apps                   codex/infra/typer/root.py, testing.py   (CLI layer, thin)
        └─ Codex / CiCodex         codex/infra/service.py                   (facade: one method per command)
             └─ CodexTools         codex/infra/service.py                   (builds Executable trees)
-                 ├─ tools.py      Command builders: Poetry, Uv, Ruff, MyPy, Deptry, Pytest, Pip, PyprojectFmt
+                 ├─ tools.py      Command builders: Uv, Ruff, MyPy, Deptry, Pytest, PyprojectFmt
                  ├─ program.py    Command, ExternalProgram, MultiProgram, BoundedProgram, LazyExecutable
                  ├─ pyproject.py  PyProjectToml (standards + non-destructive TOML merge)
                  └─ workflows/    YamlWorkflow subclasses -> .github/workflows/*.yml (via yamler.py)
@@ -34,17 +34,16 @@ Codex.target(Path(path)).ai(on=ai).ci(on=ci).<action>().report(using=reporter_fo
   - `SequentialProgram`: runs sub-programs in order and **stops at the first failure**; the rest are reported as
     skipped (`skip()` also names the steps of nested groups).
   - `BoundedProgram`: setup (a `SequentialProgram`) / action / teardown. If setup fails the action is skipped; the
-    teardown **always** runs, like `finally`, also when a step raises (used by `Poetry.export` and `Uv.export`: export
+    teardown **always** runs, like `finally`, also when a step raises (used by `Uv.export`: export
     requirements.txt, run, delete it; and by `SmokeTest`: check the container, remove it).
   - `LazyExecutable(inner, name=...)`: defers work until `execute()` (workflow sync, pyproject sync, docker build).
-  - `ProjectRun`, in `tools.py`: wraps each attached `ExternalProgram` in `poetry run ...`, or in
-    `uv run --no-sync --project <target> ...` when it is given `Uv`. When `codex` itself runs in the `.venv` of that
-    project (Poetry: the one in the current directory; uv: the target), `ProjectProgram` starts the tool directly with
-    the same variables (`VirtualEnv`), because every `poetry run` costs more than most tools. Any other setup (a global
-    `codex` as in CI, another active environment, a subdirectory) still goes through the wrapper.
-  - uv or Poetry is decided in one place, `CodexTools.uses_uv`: a `uv.lock` in the target folder (not in a parent)
-    means uv. Every uv command names the target with `--project`; the working directory stays. With uv, `lint` and
-    `test` also run `uv sync --check --frozen`, outside `uv run`; it never changes the environment.
+  - `ProjectRun`, in `tools.py`: wraps each attached `ExternalProgram` in `uv run --no-sync --project <target> ...`.
+    When `codex` itself runs in the `.venv` of that project, `ProjectProgram` starts the tool directly with the same
+    variables (`VirtualEnv`), because every `uv run` costs more than most tools. Any other setup (a global `codex` as
+    in CI, another active environment, a subdirectory) still goes through the wrapper.
+  - Every uv command names the target with `--project`; the working directory stays. `lint` and `test` also run
+    `uv sync --check --frozen`, outside `uv run`; it never changes the environment. Without a `uv.lock` the uv
+    commands fail and name the fix; `uv run` does not, so `fix` then runs `uv lock --check` too.
 - **`TaskResult`** protocol: `report(using: Reporter)` and `exit(using=None)`. `ComboResult.exit` returns the exit
   code of the **first failing** child (never a sum: sums wrap modulo 256 and could turn a failure into 0);
   `exit(using=typer.Exit)` raises with that code. `ProgramResult.skip()` makes a skipped, non-failing result.
@@ -83,8 +82,7 @@ in the chain, `reporter_for(ai=ai)`), and any new tool flag must be verified aga
 ## Services (`codex/infra/service.py`)
 
 - `Codex`: facade for the local mode. `.ci(on=True)` returns `CiCodex` instead.
-- `CiCodex`: lint/unit/integration/behaviour, each prefixed with `tools.install()` (pip install pip+poetry, then
-  `poetry install`; with uv only `uv sync --locked`). Unit/behaviour use `in_ci=True`.
+- `CiCodex`: lint/unit/integration/behaviour, each prefixed with `tools.install()` (`uv sync --locked`). Unit/behaviour use `in_ci=True`.
 - `CodexTools`: the one place that composes real command lines:
   - `sync`: first `PyProjectToml.sync` (standards merge, only if `pyproject.toml` exists; `--force` does not change
     it; a file it cannot merge fails this step and is left as it is). Then Dependabot + CheckCode workflows, plus the Build workflow only if `Dockerfile` exists, and the shared
@@ -95,8 +93,8 @@ in the chain, `reporter_for(ai=ai)`), and any new tool flag must be verified aga
     target `CLAUDE.md` count as markers. It also adds the line-ending rule `* text=auto eol=lf` to
     `.gitattributes` (`git_attributes.GitAttributesRule`, every project type): a missing file is created, otherwise the
     rule is inserted as the first line so that the project's own later rules still win; all other bytes are kept.
-  - `lint`: `poetry check --strict`, `ruff format --check`, `deptry`, `ruff check`, `mypy`, all via `ProjectRun`.
-    With uv: `uv sync --check --frozen` and `uv lock --check` instead of `poetry check`.
+  - `lint`: `uv sync --check --frozen`, `uv lock --check`, `ruff format --check`, `deptry`, `ruff check`, `mypy`; the
+    last four via `ProjectRun`.
   - `fix`: `PyProjectToml.sync` (standards merge), then pyproject-fmt, `ruff format`, `ruff check --fix`.
   - `unit`/`integration`/`behaviour`: pytest (with `--cov`/`--last-failed` outside CI, hypothesis profile if
     installed), pytest on `tests/integration` after a requirements export, behave on `tests/features`.
@@ -132,9 +130,9 @@ in the chain, `reporter_for(ai=ai)`), and any new tool flag must be verified aga
   unreadable TOML, fails `sync`).
 - `ci.py` holds the `CiWorkflow` / `CiJob` builders; `validate.py` (check_code), `build.py`, `dependabot.py` and
   `package.py` (publish on a GitHub Release) define the concrete workflows. The generated CI uses the composite action in `setup/action.yml`
-  (`ApexLTD/apexcodexpy/setup@main`). It installs the `apexcodexpy` version locked in the project's `uv.lock`, else
-  `poetry.lock` (latest if the lock has none from an index; an explicit `codex:` input still wins), so generated
-  workflows carry no codex version. With a `uv.lock` it also installs the pinned uv.
+  (`ApexLTD/apexcodexpy/setup@main`). It installs the pinned uv and the `apexcodexpy` version locked in the project's
+  `uv.lock` (latest if the lock has none from an index; an explicit `codex:` input still wins), so generated workflows
+  carry no codex version.
   The action is referenced at `@main` by every repo, so a change to `setup/action.yml` is live for all CI on merge.
 
 ## Where to change things
@@ -151,7 +149,7 @@ in the chain, `reporter_for(ai=ai)`), and any new tool flag must be verified aga
 
 ## Gotchas
 
-- `codex update` is `poetry update`, or `uv lock --upgrade` and `uv sync`. Both `codex sync` and `codex fix` write the `pyproject.toml` standards.
+- `codex update` is `uv lock --upgrade` and `uv sync`. Both `codex sync` and `codex fix` write the `pyproject.toml` standards.
 - `MultiProgram`/`SequentialProgram` hold a mutable list inside a frozen dataclass; programs are built then
   executed once.
 - On Windows, set `PYTHONUTF8=1` when running linters directly; the CLI switches its own output to UTF-8

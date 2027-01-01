@@ -12,7 +12,7 @@ from codex.infra.program import (
 )
 from codex.infra.result import ProgramResult
 from codex.infra.service import CiCodex, Codex, CodexTools, Git
-from codex.infra.tools import Poetry, ProjectRun, Uv
+from codex.infra.tools import ProjectRun, Uv
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -36,33 +36,55 @@ def commands(program: object) -> list[str]:
     return []
 
 
-def test_lint_runs_every_checker_through_poetry(tmp_path: Path) -> None:
+def uv_run(target: Path) -> str:
+    return f"uv run --no-sync --project {target}"
+
+
+def test_lint_runs_every_checker_through_uv(tmp_path: Path) -> None:
+    on = f"--project {tmp_path}"
+    run = uv_run(tmp_path)
+
     assert commands(CodexTools(tmp_path).lint()) == [
-        f"poetry run poetry check --project={tmp_path} --strict",
-        f"poetry run ruff format {tmp_path} --check",
-        f"poetry run deptry {tmp_path}",
-        f"poetry run ruff check {tmp_path}",
-        f"poetry run mypy {tmp_path}",
+        f"uv sync {on} --check --frozen",
+        f"uv lock {on} --check",
+        f"{run} ruff format {tmp_path} --check",
+        f"{run} deptry {tmp_path}",
+        f"{run} ruff check {tmp_path}",
+        f"{run} mypy {tmp_path}",
     ]
 
 
-def test_fix_formats_then_fixes(tmp_path: Path) -> None:
-    run = commands(CodexTools(tmp_path).fix(unsafe=True))
+def test_fix_formats_then_fixes(uv_project: Path) -> None:
+    run = commands(CodexTools(uv_project).fix(unsafe=True))
+    through = uv_run(uv_project)
 
-    assert run[0].startswith("poetry run pyproject-fmt")
-    assert run[1] == f"poetry run ruff format {tmp_path}"
-    assert run[2] == f"poetry run ruff check {tmp_path} --fix --unsafe-fixes"
+    assert len(run) == 3
+    assert run[0].startswith(f"{through} pyproject-fmt")
+    assert run[1] == f"{through} ruff format {uv_project}"
+    assert run[2] == f"{through} ruff check {uv_project} --fix --unsafe-fixes"
 
 
-def test_fix_is_safe_by_default(tmp_path: Path) -> None:
-    run = commands(CodexTools(tmp_path).fix())
+def test_fix_is_safe_by_default(uv_project: Path) -> None:
+    run = commands(CodexTools(uv_project).fix())
 
-    assert run[-1] == f"poetry run ruff check {tmp_path} --fix --no-unsafe-fixes"
+    assert run[-1].endswith(f"ruff check {uv_project} --fix --no-unsafe-fixes")
+
+
+def test_fix_of_a_project_without_a_lock_checks_the_lock(
+    uv_project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The target decides, not the current directory.
+    monkeypatch.chdir(uv_project)
+    target = uv_project / "other"
+
+    run = commands(CodexTools(target).fix())
+
+    assert run[0] == f"uv lock --project {target} --check"
 
 
 def test_unit_tests_use_coverage_locally_but_not_in_ci(tmp_path: Path) -> None:
-    local = commands(CodexTools(tmp_path).unit())[0]
-    ci = commands(CodexTools(tmp_path).unit(in_ci=True))[0]
+    local = commands(CodexTools(tmp_path).unit())[-1]
+    ci = commands(CodexTools(tmp_path).unit(in_ci=True))[-1]
 
     assert "--cov" in local
     assert "--last-failed" in local
@@ -71,8 +93,8 @@ def test_unit_tests_use_coverage_locally_but_not_in_ci(tmp_path: Path) -> None:
 
 
 def test_behaviour_output_depends_on_ci(tmp_path: Path) -> None:
-    local = commands(CodexTools(tmp_path).behaviour())[0]
-    ci = commands(CodexTools(tmp_path).behaviour(in_ci=True))[0]
+    local = commands(CodexTools(tmp_path).behaviour())[-1]
+    ci = commands(CodexTools(tmp_path).behaviour(in_ci=True))[-1]
 
     assert "--format=pretty" in local
     assert "--summary" in local
@@ -83,7 +105,7 @@ def test_behaviour_output_depends_on_ci(tmp_path: Path) -> None:
 def test_integration_exports_requirements_then_cleans_up(tmp_path: Path) -> None:
     run = commands(CodexTools(tmp_path).integration())
 
-    assert "poetry export" in run[1]
+    assert run[0].startswith("uv export ")
     assert "pytest" in run[2]
 
 
@@ -91,7 +113,7 @@ def test_requirements_cleanup_is_portable(tmp_path: Path) -> None:
     requirements = tmp_path / "requirements.txt"
     requirements.write_text("x", encoding="utf-8")
 
-    cleanup = Poetry().export(tmp_path).after.execute()
+    cleanup = Uv(on=tmp_path).export().after.execute()
 
     exit_code = cleanup.exit()
 
@@ -100,16 +122,9 @@ def test_requirements_cleanup_is_portable(tmp_path: Path) -> None:
 
 
 def test_requirements_cleanup_tolerates_missing_file(tmp_path: Path) -> None:
-    exit_code = Poetry().export(tmp_path).after.execute().exit()
+    exit_code = Uv(on=tmp_path).export().after.execute().exit()
 
     assert exit_code == 0
-
-
-def test_install_upgrades_tooling_then_installs_dependencies(tmp_path: Path) -> None:
-    assert commands(CodexTools(tmp_path).install()) == [
-        "python -m pip install --upgrade pip poetry",
-        "poetry install",
-    ]
 
 
 def test_build_lowercases_the_tag(
@@ -171,8 +186,7 @@ def test_ci_lint_installs_before_linting(tmp_path: Path) -> None:
 
     run = commands(SequentialProgram().attach(tools.install()).attach(tools.lint()))
 
-    assert run[0].startswith("python -m pip install")
-    assert run[1] == "poetry install"
+    assert run[0] == f"uv sync --project {tmp_path} --locked"
     assert "ruff check" in run[-2]
 
 
@@ -286,7 +300,7 @@ def test_dependent_steps_stop_on_failure_and_independent_ones_do_not(
 ) -> None:
     tools = CodexTools(tmp_path)
 
-    assert isinstance(tools.install(), SequentialProgram)
+    assert isinstance(tools.update(), SequentialProgram)
     assert isinstance(
         tools.push(
             tag="a",
@@ -304,7 +318,7 @@ def test_dependent_steps_stop_on_failure_and_independent_ones_do_not(
 def test_unit_tests_run_only_the_unit_suite_of_another_target(tmp_path: Path) -> None:
     run = commands(CodexTools(tmp_path).unit())
 
-    assert f"pytest {tmp_path / 'tests' / 'unit'} " in run[0]
+    assert f"pytest {tmp_path / 'tests' / 'unit'} " in run[-1]
 
 
 def test_unit_tests_of_the_current_directory_use_the_project_testpaths(
@@ -315,8 +329,8 @@ def test_unit_tests_of_the_current_directory_use_the_project_testpaths(
     local = commands(CodexTools(tmp_path).unit())
     ci = commands(CodexTools(tmp_path).unit(in_ci=True))
 
-    assert local[0] == "poetry run pytest --cov --last-failed"
-    assert ci[0] == "poetry run pytest"
+    assert local[-1] == f"{uv_run(tmp_path)} pytest --cov --last-failed"
+    assert ci[-1] == f"{uv_run(tmp_path)} pytest"
 
 
 def test_integration_tests_run_only_the_integration_suite(
@@ -334,17 +348,20 @@ def test_integration_tests_run_only_the_integration_suite(
 def test_ai_lint_uses_compact_output(tmp_path: Path) -> None:
     run = commands(CodexTools(tmp_path, ai=True).lint())
 
+    on = f"--project {tmp_path}"
+    through = uv_run(tmp_path)
     assert run == [
-        f"poetry run poetry check --project={tmp_path} --strict --no-ansi",
-        f"poetry run ruff format {tmp_path} --check --quiet --output-format=concise",
-        f"poetry run deptry {tmp_path} --no-ansi",
-        f"poetry run ruff check {tmp_path} --output-format=concise",
-        f"poetry run mypy {tmp_path} --no-pretty --no-error-summary",
+        f"uv sync {on} --check --frozen --color=never",
+        f"uv lock {on} --check --color=never",
+        f"{through} ruff format {tmp_path} --check --quiet --output-format=concise",
+        f"{through} deptry {tmp_path} --no-ansi",
+        f"{through} ruff check {tmp_path} --output-format=concise",
+        f"{through} mypy {tmp_path} --no-pretty --no-error-summary",
     ]
 
 
 def test_ai_unit_tests_are_compact_without_coverage(tmp_path: Path) -> None:
-    run = commands(CodexTools(tmp_path, ai=True).unit())[0]
+    run = commands(CodexTools(tmp_path, ai=True).unit())[-1]
 
     assert "-q --tb=short --no-header --disable-warnings" in run
     assert "--cov" not in run
@@ -355,7 +372,7 @@ def test_ai_integration_and_behaviour_are_compact(tmp_path: Path) -> None:
     tools = CodexTools(tmp_path, ai=True)
 
     integration = commands(tools.integration())
-    behaviour = commands(tools.behaviour())[0]
+    behaviour = commands(tools.behaviour())[-1]
 
     assert "-q --tb=short --no-header --disable-warnings" in integration[-1]
     assert "--format=progress" in behaviour
@@ -368,6 +385,7 @@ def test_without_ai_the_command_lines_are_unchanged(tmp_path: Path) -> None:
 
     assert "--output-format" not in run
     assert "--no-ansi" not in run
+    assert "--color" not in run
 
 
 def test_ai_combines_with_ci_and_keeps_the_install_step(tmp_path: Path) -> None:
@@ -375,14 +393,6 @@ def test_ai_combines_with_ci_and_keeps_the_install_step(tmp_path: Path) -> None:
 
     assert isinstance(facade, CiCodex)
     assert facade.tools.ai
-
-
-def test_ai_dependency_commands_disable_ansi(tmp_path: Path) -> None:
-    tools = CodexTools(tmp_path, ai=True)
-
-    assert commands(tools.lock()) == ["poetry lock --no-ansi"]
-    assert commands(tools.update()) == ["poetry update --no-ansi"]
-    assert commands(tools.install())[-1] == "poetry install --no-ansi"
 
 
 def test_ai_fix_uses_concise_ruff_output(tmp_path: Path) -> None:
@@ -408,9 +418,9 @@ def test_ai_build_uses_plain_docker_progress_and_quiet_export(
 
     CodexTools(tmp_path, ai=True).build("App:1").execute()
 
-    export = next(c for c in ran if c.startswith("poetry export"))
+    export = next(c for c in ran if c.startswith("uv export"))
     build = next(c for c in ran if c.startswith("docker build"))
-    assert "--no-ansi" in export
+    assert "--color=never" in export
     assert "--progress=plain" in build
 
 
@@ -422,7 +432,7 @@ def test_without_ai_dependency_and_build_commands_are_unchanged(tmp_path: Path) 
         *commands(tools.build("a")),
     ]
 
-    assert not any("--no-ansi" in line or "--progress" in line for line in run)
+    assert not any("--color" in line or "--progress" in line for line in run)
 
 
 @pytest.fixture
@@ -432,58 +442,6 @@ def uv_project(tmp_path: Path) -> Path:
     path.joinpath("uv.lock").touch()
 
     return path
-
-
-@pytest.mark.parametrize("locks", [["uv.lock"], ["uv.lock", "poetry.lock"]])
-def test_project_with_a_uv_lock_is_linted_with_uv(
-    tmp_path: Path, locks: list[str]
-) -> None:
-    for lock in locks:
-        tmp_path.joinpath(lock).touch()
-    on = f"--project {tmp_path}"
-    run = f"uv run --no-sync {on}"
-
-    assert commands(CodexTools(tmp_path).lint()) == [
-        f"uv sync {on} --check --frozen",
-        f"uv lock {on} --check",
-        f"{run} ruff format {tmp_path} --check",
-        f"{run} deptry {tmp_path}",
-        f"{run} ruff check {tmp_path}",
-        f"{run} mypy {tmp_path}",
-    ]
-
-
-@pytest.mark.parametrize("locks", [[], ["poetry.lock"]])
-def test_project_without_a_uv_lock_stays_on_poetry(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, locks: list[str]
-) -> None:
-    # The target decides, not the current directory.
-    tmp_path.joinpath("uv.lock").touch()
-    monkeypatch.chdir(tmp_path)
-    target = tmp_path / "other"
-    target.mkdir()
-    for lock in locks:
-        target.joinpath(lock).touch()
-    tools = CodexTools(target)
-
-    lines = [
-        line
-        for program in (
-            tools.install(),
-            tools.lock(),
-            tools.update(),
-            tools.lint(),
-            tools.fix(),
-            tools.unit(),
-            tools.behaviour(),
-            tools.integration(),
-        )
-        for line in commands(program)
-    ]
-
-    assert not any(line.startswith("uv ") for line in lines)
-    assert "poetry install" in lines
-    assert f"poetry run poetry check --project={target} --strict" in lines
 
 
 def test_uv_fixes_and_tests_without_updating_the_environment(
@@ -547,7 +505,6 @@ def test_ai_uv_commands_disable_color(uv_project: Path) -> None:
     ]
 
     assert all(line.endswith(" --color=never") for line in lines)
-    assert "--color" not in " ".join(commands(CodexTools(uv_project).lint()))
 
 
 def record(monkeypatch: pytest.MonkeyPatch, *, failing: str = "") -> list[str]:

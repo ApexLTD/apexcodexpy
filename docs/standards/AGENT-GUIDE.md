@@ -44,9 +44,8 @@ gh pr merge <n> --squash      # only when the user says so
 git switch main && git pull --ff-only
 ```
 
-- Bump the locked codex (after changing the pin in `pyproject.toml`) with `uv lock --upgrade-package apexcodexpy`
-  where there is a `uv.lock`, else `poetry update apexcodexpy`. A plain `lock` keeps the already locked version.
-  Check with `uv run codex version` or `poetry run codex version`.
+- Bump the locked codex (after changing the pin in `pyproject.toml`) with `uv lock --upgrade-package apexcodexpy`.
+  A plain `lock` keeps the already locked version. Check with `uv run codex version`.
 - Right after a release, PyPI's index can lag a few minutes: a CI job that fails with "Could not find a version that
   satisfies the requirement" is rerun (`gh run rerun <id> --failed`). Merge only after the rerun passes.
 - Check what exists on the remote with `git ls-remote --heads origin`: `git branch -r` can show stale

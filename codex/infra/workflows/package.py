@@ -26,29 +26,6 @@ class PackageWorkflow(YamlWorkflow):
 
     @property
     def standards(self) -> Yamler:
-        return self.standards_at(Path())
-
-    def standards_at(self, target: Path) -> Yamler:
-        tool = "Poetry"
-        install = "python -m pip install --upgrade pip poetry"
-        set_version = 'poetry version "$VERSION"'
-        build = "poetry build"
-        publish: dict[str, object] = {
-            "run": (
-                "poetry publish --username __token__ --password ${{ secrets.PYPI_KEY }}"
-            )
-        }
-
-        if (target / "uv.lock").exists():
-            tool = "uv"
-            install = "python -m pip install uv==0.14.0"
-            set_version = 'uv version --frozen "$VERSION"'
-            build = "uv build"
-            publish = {
-                "env": {"UV_PUBLISH_TOKEN": "${{ secrets.PYPI_KEY }}"},
-                "run": "uv publish",
-            }
-
         return Yamler.parse(
             {
                 "name": "Package and submit to PyPI",
@@ -69,16 +46,22 @@ class PackageWorkflow(YamlWorkflow):
                                 "with": {"python-version": Version.of_python()},
                             },
                             {
-                                "name": f"Install {tool}",
-                                "run": install,
+                                "name": "Install uv",
+                                "run": "python -m pip install uv==0.14.0",
                             },
                             {
                                 "name": "Set version from release tag",
                                 "env": {"TAG": "${{ github.event.release.tag_name }}"},
-                                "run": Yamler.literal(*self.TAG_CHECK, set_version),
+                                "run": Yamler.literal(
+                                    *self.TAG_CHECK, 'uv version --frozen "$VERSION"'
+                                ),
                             },
-                            {"name": "Build package", "run": build},
-                            {"name": "Publish package", **publish},
+                            {"name": "Build package", "run": "uv build"},
+                            {
+                                "name": "Publish package",
+                                "env": {"UV_PUBLISH_TOKEN": "${{ secrets.PYPI_KEY }}"},
+                                "run": "uv publish",
+                            },
                         ],
                     }
                 },
