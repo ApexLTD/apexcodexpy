@@ -61,7 +61,8 @@ yourself when codex is the package to update: it cannot replace the `codex.exe` 
 ### 1. Synchronize Configuration
 
 Generate the GitHub workflows (CI checks, Dependabot, and a Docker build workflow when a `Dockerfile` exists) and keep the shared
-standards block in `CLAUDE.md` current. The block sits between `apex-standards` markers: it is appended when the markers are
+standards block in `CLAUDE.md` current. A library (no `Dockerfile`) also gets a workflow that publishes it to PyPI when a
+GitHub Release is published; see [RELEASING.md](RELEASING.md) for the one-time setup. The block sits between `apex-standards` markers: it is appended when the markers are
 missing, `CLAUDE.md` is created when absent, and nothing outside the markers is touched.
 
 It also makes sure `.gitattributes` has the line `* text=auto eol=lf`, so text files are checked out with LF. A missing
