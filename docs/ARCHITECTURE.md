@@ -129,7 +129,8 @@ in the chain, `reporter_for(ai=ai)`), and any new tool flag must be verified aga
   `pyproject.toml` (`settings.ProjectSettings`, read from the target project; a value that is not a boolean, or
   unreadable TOML, fails `sync`).
 - `ci.py` holds the `CiWorkflow` / `CiJob` builders; `validate.py` (check_code), `build.py`, `dependabot.py` and
-  `package.py` (publish on a GitHub Release) define the concrete workflows. The generated CI uses the composite action in `setup/action.yml`
+  `package.py` (publish on a GitHub Release: the `validate.py` check jobs, then `build`, which requires the tag to be on
+  `main`, then `publish`, the only job with `id-token: write`, in the `pypi` environment) define the concrete workflows. The generated CI uses the composite action in `setup/action.yml`
   (`ApexLTD/apexcodexpy/setup@main`). It installs the pinned uv and the `apexcodexpy` version locked in the project's
   `uv.lock` (latest if the lock has none from an index; an explicit `codex:` input still wins), so generated workflows
   carry no codex version.

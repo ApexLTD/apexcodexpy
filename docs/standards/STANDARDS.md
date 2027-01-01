@@ -76,7 +76,7 @@ Libraries use a flat package. `core` never imports `infra`.
 
 - CI on pull requests: `codex lint --ci`, then `codex test unit --ci`.
 - Workflows request the minimum token permissions (`contents: read` unless a job must write).
-- Libraries release through **GitHub Releases**: publishing a release tagged `vX.Y.Z` builds and publishes to the package index, so merging to `main` never releases. The tag is the only version source; `pyproject.toml` keeps the placeholder `0.0.0`. `codex sync` generates `.github/workflows/package.yml` for a project with a `pyproject.toml` and no `Dockerfile`; it and the Dependabot config use uv. The release runbook is `RELEASING.md` in apexcodexpy.
+- Libraries release through **GitHub Releases**: publishing a release tagged `vX.Y.Z` runs the pull request checks, builds and publishes to the package index with trusted publishing (no stored token; the tagged commit must be on `main`), so merging to `main` never releases. The tag is the only version source; `pyproject.toml` keeps the placeholder `0.0.0`. `codex sync` generates `.github/workflows/package.yml` for a project with a `pyproject.toml` and no `Dockerfile`; it and the Dependabot config use uv. The release runbook is `RELEASING.md` in apexcodexpy.
 - Do not publish on every push to `main` (CI patch bumps): it forces `[skip ci]` on every non-releasing PR and ties releases to merges.
 - Publishing to a public index is permanent: get explicit approval first.
 - Container images: pinned base image, a non-root `USER`, a `HEALTHCHECK`, requirements exported by `codex build`.

@@ -1,7 +1,9 @@
 # Releasing
 
 Releases are on demand. Publishing a GitHub Release tagged `vX.Y.Z` triggers `.github/workflows/package.yml`,
-which sets the version from the tag, builds, and publishes to PyPI (secret `PYPI_KEY`). Merging to `main` never
+which runs the pull request checks on the tag, sets the version from the tag, builds, and publishes to PyPI with
+[trusted publishing](https://docs.pypi.org/trusted-publishers/) (no stored token). Nothing is published when a check
+fails or the tagged commit is not on `main`. Merging to `main` never
 releases. `pyproject.toml` keeps the placeholder `0.0.0`; the tag is the only version source. The first release
 this way was `v0.9.0` (it rolled up all earlier 0.x.y automatic patch releases).
 
@@ -11,6 +13,15 @@ library, read `apexcodexpy` as that package's name (including the PyPI URL in th
 
 **PyPI uploads are permanent: a version can be yanked but never reused. Always get the user's explicit go-ahead
 for the exact version and notes before creating the release.**
+
+## One-time setup
+
+For each library, a maintainer does this once, before its first release with this workflow:
+
+1. On PyPI, in the project's "Publishing" settings, add a GitHub trusted publisher: the repository's owner and name,
+   workflow `package.yml`, environment `pypi`. Without it the publish job fails.
+2. Optional: in the GitHub repository settings, add a required reviewer to the `pypi` environment, so each publish
+   waits for an approval.
 
 ## Runbook
 
@@ -48,8 +59,11 @@ for the exact version and notes before creating the release.**
 
 ## If it fails
 
-- Failed before "Publish package" (bad tag, build error): nothing reached PyPI. Fix the cause, delete the release and
+- Failed before "Publish package" (a check, a bad tag, a tag not on `main`, build error): nothing reached PyPI. Fix
+  the cause, delete the release and
   tag (`gh release delete vX.Y.Z --cleanup-tag --yes`), then repeat the runbook with the same version.
-- Failed at or after publishing, or PyPI already has the version: do not reuse the number. Release the next
+- "Publish package" failed to obtain a token: nothing reached PyPI. Fix the publisher on PyPI (see the setup above),
+  then re-run the failed job.
+- Failed at or after publishing otherwise, or PyPI already has the version: do not reuse the number. Release the next
   version (e.g. `vX.Y.(Z+1)`) after fixing.
 - Branch protection is irrelevant: the workflow never pushes to `main`.

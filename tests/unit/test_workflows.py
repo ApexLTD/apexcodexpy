@@ -166,10 +166,9 @@ def test_package_workflow_publishes_when_a_release_is_published(
     )
     assert workflow["on"] == {"release": {"types": ["published"]}}
     assert workflow["permissions"] == {"contents": "read"}
-    steps = workflow["jobs"]["publish"]["steps"]
+    steps = workflow["jobs"]["build"]["steps"]
     assert steps[0]["with"]["ref"] == "${{ github.event.release.tag_name }}"
     assert "uv build" in [step.get("run") for step in steps]
-    assert "secrets.PYPI_KEY" in steps[-1]["env"]["UV_PUBLISH_TOKEN"]
 
 
 def test_package_workflow_takes_the_version_from_the_release_tag(
@@ -488,28 +487,109 @@ def _ecosystem(project: Path) -> str:
     return str(YAML(typ="safe").load(content)["updates"][0]["package-ecosystem"])
 
 
-def _publish_steps(project: Path) -> list[dict[str, Any]]:
+def _package(project: Path) -> dict[str, Any]:
     content = (project / ".github" / "workflows" / "package.yml").read_text(
         encoding="utf-8"
     )
 
-    return YAML(typ="safe").load(content)["jobs"]["publish"]["steps"]  # type: ignore[no-any-return]
+    return YAML(typ="safe").load(content)  # type: ignore[no-any-return]
+
+
+def _step(project: Path, job: str, name: str) -> dict[str, Any]:
+    steps = _package(project)["jobs"][job]["steps"]
+
+    return next(step for step in steps if step["name"] == name)
 
 
 def test_library_is_updated_and_published_with_uv(tmp_path: Path) -> None:
     _sync_library(tmp_path)
 
     assert _ecosystem(tmp_path) == "uv"
-    install, version, build, publish = _publish_steps(tmp_path)[2:]
+    jobs = _package(tmp_path)["jobs"]
+    install, version, build, upload = jobs["build"]["steps"][3:]
     assert install == {"name": "Install uv", "run": "python -m pip install uv==0.14.0"}
     assert version["name"] == "Set version from release tag"
     assert version["run"].splitlines()[-1] == 'uv version --frozen "$VERSION"'
     assert build == {"name": "Build package", "run": "uv build"}
+    assert upload["with"] == {"name": "dist", "path": "dist/"}
+    download, publish = jobs["publish"]["steps"][2:]
+    assert download["with"] == {"name": "dist", "path": "dist"}
     assert publish == {
         "name": "Publish package",
-        "env": {"UV_PUBLISH_TOKEN": "${{ secrets.PYPI_KEY }}"},
-        "run": "uv publish",
+        "run": "uv publish --trusted-publishing always",
     }
+
+
+def test_only_the_publish_job_may_ask_for_an_identity(tmp_path: Path) -> None:
+    _sync_library(tmp_path)
+
+    workflow = _package(tmp_path)
+
+    assert workflow["permissions"] == {"contents": "read"}
+    jobs = workflow["jobs"]
+    assert jobs["publish"]["permissions"] == {"id-token": "write"}
+    assert jobs["publish"]["environment"] == "pypi"
+    assert all("permissions" not in jobs[name] for name in jobs if name != "publish")
+    assert "PYPI_KEY" not in str(workflow)
+    assert "UV_PUBLISH_TOKEN" not in str(workflow)
+
+
+def test_nothing_is_published_before_the_pull_request_checks_pass(
+    tmp_path: Path,
+) -> None:
+    _sync_library(tmp_path)
+
+    jobs = _package(tmp_path)["jobs"]
+
+    checks = CheckCodeWorkflow().standards.as_mapping()["jobs"]
+    assert {"lint", "test-unit"} <= set(checks)
+    assert {name: jobs[name] for name in checks} == checks
+    assert jobs["build"]["needs"] == list(checks)
+    assert jobs["publish"]["needs"] == ["build"]
+
+
+def _release_on_main(tmp_path: Path, ref: str) -> subprocess.CompletedProcess[str]:
+    origin = tmp_path / "origin"
+    origin.mkdir()
+    _git(origin, "init", "-q", "-b", "main")
+    _git(origin, "commit", "-q", "--allow-empty", "-m", "first")
+    _git(origin, "tag", "old")
+    _git(origin, "commit", "-q", "--allow-empty", "-m", "second")
+    _git(origin, "tag", "latest")
+    _git(origin, "switch", "-q", "-c", "side")
+    _git(origin, "commit", "-q", "--allow-empty", "-m", "third")
+    _git(origin, "tag", "branch")
+    _git(tmp_path, "clone", "-q", origin.as_uri(), "clone")
+    _git(tmp_path / "clone", "checkout", "-q", ref)
+    _sync_library(tmp_path / "wf")
+    script = _step(tmp_path / "wf", "build", "Check that the release is on main")["run"]
+
+    return subprocess.run(
+        [BASH, "-ec", script],
+        cwd=tmp_path / "clone",
+        env={**os.environ, "TAG": ref},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+@pytest.mark.parametrize(("ref", "code"), [("latest", 0), ("old", 0), ("branch", 1)])
+def test_release_is_published_only_from_a_commit_on_main(
+    tmp_path: Path, ref: str, code: int
+) -> None:
+    result = _release_on_main(tmp_path, ref)
+
+    assert result.returncode == code
+    assert ("is not on main" in result.stderr) is bool(code)
+
+
+def test_release_checkout_has_the_history_the_main_check_needs(
+    tmp_path: Path,
+) -> None:
+    _sync_library(tmp_path)
+
+    assert _step(tmp_path, "build", "Checkout release tag")["with"]["fetch-depth"] == 0
 
 
 def test_second_library_sync_changes_nothing(tmp_path: Path) -> None:
@@ -535,7 +615,7 @@ def test_uv_version_is_set_only_from_a_valid_release_tag(
 ) -> None:
     (tmp_path / "uv.lock").touch()
     _sync_library(tmp_path)
-    script = _publish_steps(tmp_path)[3]["run"]
+    script = _step(tmp_path, "build", "Set version from release tag")["run"]
 
     result = subprocess.run(
         [BASH, "-ec", 'uv() { echo "$@"; }\n' + script],
@@ -555,7 +635,9 @@ def test_setup_action_and_package_workflow_install_the_same_uv(tmp_path: Path) -
     _sync_library(tmp_path)
 
     in_action = re.findall(r"uv==[\d.]+", action.read_text(encoding="utf-8"))
-    in_package = re.findall(r"uv==[\d.]+", _publish_steps(tmp_path)[2]["run"])
+    in_package = [
+        _step(tmp_path, job, "Install uv")["run"].split()[-1]
+        for job in ("build", "publish")
+    ]
 
-    assert in_action == in_package
-    assert len(in_package) == 1
+    assert in_action * 2 == in_package
