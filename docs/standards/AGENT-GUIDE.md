@@ -11,10 +11,10 @@ internal systems; organization-specific rules belong in a private handbook.
 
 ```bash
 export PYTHONUTF8=1
-.venv/Scripts/codex lint --ai      # POSIX: .venv/bin/codex
-.venv/Scripts/codex test unit --ai
+uv run codex lint --ai      # plain `codex` can be another, global version
+uv run codex test unit --ai
 ```
-Fallback when codex is not installed: pytest, `mypy .` and `ruff check .` from the venv.
+Fallback when codex is not installed in the project: `uv run pytest`, `uv run mypy .` and `uv run ruff check .`.
 
 ## Do
 
@@ -26,7 +26,7 @@ Fallback when codex is not installed: pytest, `mypy .` and `ruff check .` from t
 
 ## Do not
 
-- Hand-edit generated workflows, or the `[tool.ruff]`/`[tool.mypy]` sections that `codex sync` and `codex fix` write, without trying `codex fix` on a copy of `pyproject.toml` first.
+- Hand-edit generated workflows, or the `[tool.ruff]`/`[tool.mypy]` sections that `codex sync` and `codex fix` write, without trying `uv run codex fix` on a copy of `pyproject.toml` first.
 - Bump a version the CI bumps itself.
 - Print, commit or paste secrets: `.env` files, tokens, credentials, local databases, logs.
 - Push, open PRs or merge unless the user asked in that message. Do not trigger deployments.
@@ -59,5 +59,5 @@ What changed (files), commands run with their result tails, what you could not v
 ## Efficiency
 
 - Skip `.venv`, caches, `.idea`, `.approval_tests_temp` and generated approval snapshots when searching.
-- `codex test unit` prints a long coverage table: use `--ai` or read only the tail.
+- `uv run codex test unit` prints a long coverage table: use `--ai` or read only the tail.
 - Mechanical work (renames, README fixes) does not need a large model or high effort.
