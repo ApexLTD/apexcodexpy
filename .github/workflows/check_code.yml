@@ -16,7 +16,7 @@ jobs:
     steps:
       - &setup
         name: Setup Environment
-        uses: ApexLTD/apexcodexpy/setup@main
+        uses: ApexLTD/apexcodexpy/setup@remove-poetry
         with:
           python: 3.13
       - name: Lint Code
