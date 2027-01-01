@@ -27,33 +27,34 @@ standards.
 ## 📦 Installation & Integration
 From PyPI
 
-Since ApexCodexPy is available on PyPI, you can add it directly to your project using Poetry:
+ApexCodexPy is on PyPI. Add it to your project with [uv](https://docs.astral.sh/uv/):
 
 ```sh
-poetry add apexcodexpy --group dev
+uv add --dev apexcodexpy
 ```
-
-With uv: `uv add --dev apexcodexpy`.
 
 ## 🛠 Usage
 
 All commands accept `--path/-p` to target a directory other than the current one.
 
-### uv or Poetry
+Run codex as `uv run codex ...`: without an activated `.venv`, plain `codex` starts whatever version is installed
+globally.
 
-A project with a `uv.lock` uses uv, also when it has a `poetry.lock` too. Any other project uses Poetry. codex does not
-install uv itself: have it on the `PATH` (the `setup` action installs it in CI).
+### uv
 
-| Command | Poetry | uv |
-|---|---|---|
-| `codex install` | `poetry install` | `uv sync --locked` |
-| `codex lock` | `poetry lock` | `uv lock` |
-| `codex update` | `poetry update` | `uv lock --upgrade`, then `uv sync` |
-| lock check in `codex lint` | `poetry check --strict` | `uv lock --check` |
-| tools of `lint`, `fix`, `test` | `poetry run` | `uv run --no-sync` |
-| requirements for `build` and integration tests | `poetry export` | `uv export --locked`, without dev dependencies |
+A project needs a `uv.lock`; without one the commands fail and say to run `uv lock`. codex does not install uv itself:
+have it on the `PATH` (the `setup` action installs it in CI).
 
-In a uv project `codex lint` and `codex test` also run `uv sync --check --frozen`. When the environment differs from
+| Command | Runs |
+|---|---|
+| `codex install` | `uv sync --locked` |
+| `codex lock` | `uv lock` |
+| `codex update` | `uv lock --upgrade`, then `uv sync` |
+| lock check in `codex lint` | `uv lock --check` |
+| tools of `lint`, `fix`, `test` | `uv run --no-sync` |
+| requirements for `build` and integration tests | `uv export --locked`, without dev dependencies |
+
+`codex lint` and `codex test` also run `uv sync --check --frozen`. When the environment differs from
 `uv.lock`, every tool still runs, the command fails, and the output says to run `uv sync`. On Windows, run that
 yourself when codex is the package to update: it cannot replace the `codex.exe` it runs from.
 
@@ -70,10 +71,10 @@ run `git add --renormalize .`.
 
 ```sh
 # Write only what changed
-codex sync
+uv run codex sync
 
 # Rewrite everything
-codex sync --force
+uv run codex sync --force
 ```
 
 It also merges the `pyproject.toml` standards (ruff, mypy, coverage, deptry) when the project has that file; your own
@@ -81,17 +82,17 @@ settings stay. `codex fix` merges them too.
 
 ### 2. Run Linting & Formatting checks
 
-Runs `poetry check` (`uv lock --check` with uv), `ruff format --check`, `deptry`, `ruff check` and `mypy`.
+Runs `uv lock --check`, `ruff format --check`, `deptry`, `ruff check` and `mypy`.
 
 ```sh
 # Standard run (verbose)
-codex lint
+uv run codex lint
 
 # No output (suppress stdout/stderr)
-codex lint --silent
+uv run codex lint --silent
 
-# CI mode: installs tools and dependencies first
-codex lint --ci
+# CI mode: installs the locked dependencies first
+uv run codex lint --ci
 ```
 
 ### 3. Auto formatting and fixing
@@ -99,35 +100,35 @@ codex lint --ci
 Synchronizes the `pyproject.toml` standards, then runs `pyproject-fmt`, `ruff format` and `ruff check --fix`.
 
 ```sh
-codex fix
+uv run codex fix
 
 # Also apply Ruff's unsafe fixes
-codex fix --unsafe
+uv run codex fix --unsafe
 
-codex fix --silent
+uv run codex fix --silent
 ```
 
 ### 4. Run tests
 
 ```sh
-codex test unit          # pytest (also the default for plain `codex test`)
-codex test integration   # pytest on tests/integration
-codex test behaviour     # behave on tests/features
+uv run codex test unit         # pytest (also the default for plain `codex test`)
+uv run codex test integration  # pytest on tests/integration
+uv run codex test behaviour    # behave on tests/features
 
 # CI mode, e.g.
-codex test unit --ci
+uv run codex test unit --ci
 
 # AI mode: compact plain output for AI agents (see below)
-codex test unit --ai
+uv run codex test unit --ai
 ```
 
 ### 5. Build and check the image
 
 ```sh
-codex build --tag my-project:latest
+uv run codex build --tag my-project:latest
 
 # Start the image and check that it serves /openapi.json on port 8000
-codex smoke --tag my-project:latest
+uv run codex smoke --tag my-project:latest
 ```
 
 `smoke` starts the image with its own command and waits up to 60 seconds for a 200. If there is none, it prints the
@@ -150,8 +151,8 @@ tools: `sync`, `install`, `lock`, `update`, `lint`, `fix`, `test ...`, `build`, 
 `amend`).
 
 ```sh
-codex lint --ai
-CODEX_AI=1 codex test unit
+uv run codex lint --ai
+CODEX_AI=1 uv run codex test unit
 ```
 
 Output contract:
@@ -167,23 +168,23 @@ The tools run with compact flags (e.g. `ruff check --output-format=concise`, `my
 ### 5. Dependencies
 
 ```sh
-codex install   # install project dependencies (with Poetry, pip and Poetry first)
-codex lock      # poetry lock / uv lock
-codex update    # poetry update / uv lock --upgrade and uv sync
+uv run codex install  # uv sync --locked
+uv run codex lock     # uv lock
+uv run codex update   # uv lock --upgrade and uv sync
 ```
 
 ### 6. Docker
 
 ```sh
-codex build --tag my-project:latest
-codex push --tag latest --organization my-org --actor my-user --token "$GITHUB_TOKEN"
+uv run codex build --tag my-project:latest
+uv run codex push --tag latest --organization my-org --actor my-user --token "$GITHUB_TOKEN"
 ```
 
 ### 7. Other
 
 ```sh
-codex version   # show the installed codex version
-codex amend     # amend the last git commit without changing its message
+uv run codex version  # show the installed codex version
+uv run codex amend    # amend the last git commit without changing its message
 ```
 
 ## 🧩 Standards Enforced

@@ -8,13 +8,13 @@ the LF rule to `.gitattributes`. It also runs the lint/test toolchain.
 
 - Run tests: `.venv/Scripts/python -m pytest -q` (testpaths: `tests/unit`)
 - CLI: `codex sync [--force]`, `codex lint [--silent|--ci|--ai]`, `codex fix [--unsafe]`,
-  `codex test unit|integration|behaviour [--ci|--ai]`, plus `install`, `lock`, `update` (= `poetry update`, or `uv lock --upgrade` and `uv sync`), `build`,
+  `codex test unit|integration|behaviour [--ci|--ai]`, plus `install`, `lock`, `update` (= `uv lock --upgrade` and `uv sync`), `build`,
   `smoke --tag` (start the built image and check `/openapi.json`), `push`, `amend`, `version`. All take `--path/-p`. `--ai` (or `CODEX_AI=1`) gives compact output for agents and works
   on every command except `version` and `amend`.
 - Dev env: uv (`uv sync`), Python >=3.13, `.venv` in the repo root (Windows: `.venv/Scripts/`)
 
 See [ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full architecture map (read it before changing code).
-A project with a `uv.lock` uses uv, any other Poetry (table in the README). The `pyproject.toml` standards are written by `codex sync` and `codex fix`, the workflows by `codex sync`.
+A target project uses uv and needs a `uv.lock` (table in the README). The `pyproject.toml` standards are written by `codex sync` and `codex fix`, the workflows by `codex sync`.
 
 ## Layout
 
@@ -22,7 +22,7 @@ A project with a `uv.lock` uses uv, any other Poetry (table in the README). The 
 - `codex/infra/service.py`: `Codex` / `CiCodex` facades and `CodexTools` (composes every command's program tree)
 - `codex/infra/program.py`: `Command`, `ExternalProgram`, `MultiProgram`, `SequentialProgram`, `BoundedProgram`,
   `LazyExecutable`
-- `codex/infra/tools.py`: command builders for external tools (poetry, uv, ruff, mypy, deptry, pytest, pyproject-fmt)
+- `codex/infra/tools.py`: command builders for external tools (uv, ruff, mypy, deptry, pytest, pyproject-fmt)
 - `codex/infra/pyproject.py`: non-destructive TOML deep merge and the standards (`PyProjectToml.standards`)
 - `codex/infra/reporters.py`, `result.py`, `console.py`, `typer/`: output, results, UTF-8 console, CLI wiring
 - `codex/infra/workflows/` and `yamler.py`: generate `.github/workflows/*` (ruamel-yaml)

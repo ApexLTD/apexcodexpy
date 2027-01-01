@@ -15,12 +15,6 @@ ACTION = Path(__file__).parents[2] / "setup" / "action.yml"
 # drops the environment.
 BASH = shutil.which("bash") or "bash"
 
-POETRY_LOCK = """
-[[package]]
-name = "apexcodexpy"
-version = "0.1.0"
-"""
-
 UV_LOCK = """
 version = 1
 
@@ -77,19 +71,14 @@ def _installs(tmp_path: Path, files: dict[str, str], codex: str = "") -> list[st
 @pytest.mark.parametrize(
     ("files", "expected"),
     [
-        ({}, ["install apexcodexpy"]),
-        ({"poetry.lock": POETRY_LOCK}, ["install apexcodexpy==0.1.0"]),
+        ({}, ["install uv==0.14.0", "install apexcodexpy"]),
         (
             {"uv.lock": UV_LOCK},
             ["install uv==0.14.0", "install apexcodexpy==0.2.0"],
         ),
+        # The project itself is not a version to install.
         (
-            {"uv.lock": UV_LOCK, "poetry.lock": POETRY_LOCK},
-            ["install uv==0.14.0", "install apexcodexpy==0.2.0"],
-        ),
-        # The project itself is not a version to install, and uv.lock still wins.
-        (
-            {"uv.lock": OWN_UV_LOCK, "poetry.lock": POETRY_LOCK},
+            {"uv.lock": OWN_UV_LOCK},
             ["install uv==0.14.0", "install apexcodexpy"],
         ),
         (
@@ -104,8 +93,8 @@ def test_action_installs_the_locked_codex(
     assert _installs(tmp_path, files) == expected
 
 
-def test_codex_input_wins_over_the_locks(tmp_path: Path) -> None:
-    files = {"uv.lock": UV_LOCK, "poetry.lock": POETRY_LOCK}
+def test_codex_input_wins_over_the_lock(tmp_path: Path) -> None:
+    files = {"uv.lock": UV_LOCK}
 
     assert _installs(tmp_path, files, codex="9.9.9") == [
         "install uv==0.14.0",

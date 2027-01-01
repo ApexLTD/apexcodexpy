@@ -22,71 +22,12 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True, kw_only=True)
-class Pip:
-    def install(self, *packages: str) -> Command:
-        return (
-            Command("python -m pip")
-            .append("install")
-            .flag(upgrade=True)
-            .extend(packages)
-        )
-
-
-@dataclass(frozen=True, kw_only=True)
-class Poetry:
-    def install(self) -> Command:
-        return Command("poetry install")
-
-    def lock(self) -> Command:
-        return Command("poetry lock")
-
-    def update(self) -> Command:
-        return Command("poetry update")
-
-    def lint(self, target: Path) -> Command:
-        return Command("poetry check").with_a(project=target).flag(strict=True)
-
-    def run(self, program: Command) -> Command:
-        return Command(f"poetry run {program}")
-
-    def export(self, target: Path, *, ai: bool = False) -> BoundedProgram:
-        return (
-            BoundedProgram()
-            .setup(
-                ExternalProgram(
-                    name="install",
-                    command=Pip().install("poetry", "poetry-plugin-export"),
-                )
-            )
-            .setup(
-                ExternalProgram(
-                    name="export",
-                    command=(
-                        Command("poetry export")
-                        .flag(without_hashes=True)
-                        .with_a(output="requirements.txt")
-                        .with_a(directory=target)
-                        .append("--no-ansi" if ai else None)
-                    ),
-                )
-            )
-            .teardown(
-                LazyExecutable(lambda: _remove(target / "requirements.txt", "teardown"))
-            )
-        )
-
-
-@dataclass(frozen=True, kw_only=True)
 class Uv:
-    """Commands for a project with a uv.lock; each one names that project."""
+    """Commands of uv; each one names the project it is for."""
 
     on: Path
 
     ai: bool = False
-
-    @staticmethod
-    def is_used_by(project: Path) -> bool:
-        return project.joinpath("uv.lock").is_file()
 
     def install(self) -> Command:
         return self._plain(self._command("uv sync").flag(locked=True))
@@ -151,7 +92,7 @@ class VirtualEnv:
         return cls(Path(sys.prefix), Path(sysconfig.get_path("scripts")))
 
     def is_used_by(self, project: Path) -> bool:
-        """Tell whether `poetry run` in the project would pick this environment."""
+        """Tell whether `uv run` in the project would pick this environment."""
         activated = os.environ.get("VIRTUAL_ENV")
 
         return (
@@ -164,7 +105,7 @@ class VirtualEnv:
         return self.path.resolve() == other.resolve()
 
     def variables(self) -> dict[str, str]:
-        """Return the variables `poetry run` would start a program with."""
+        """Return the variables `uv run` would start a program with."""
         inherited = {k: v for k, v in os.environ.items() if k != "PYTHONHOME"}
         path = os.pathsep.join(filter(None, [str(self.scripts), inherited.get("PATH")]))
 
@@ -174,20 +115,20 @@ class VirtualEnv:
 @dataclass(frozen=True)
 class ProjectProgram(ExternalProgram):
     """
-    Runs a tool in the environment of a project, by default the current directory.
+    Runs a tool in the environment of a project.
 
-    Starting Poetry or uv takes longer than some tools, so it is left out when
+    Starting uv takes longer than some tools, so it is left out when
     this process already runs in that environment.
     """
 
     tool: Command = field(kw_only=True)
 
-    project: Path | None = field(default=None, kw_only=True)
+    project: Path = field(kw_only=True)
 
     def execute(self) -> ProgramResult:
         venv = VirtualEnv.current()
 
-        if not venv.is_used_by(self.project or Path.cwd()):
+        if not venv.is_used_by(self.project):
             return super().execute()
 
         return ExternalProgram(
@@ -199,21 +140,19 @@ class ProjectProgram(ExternalProgram):
 
 @dataclass(frozen=True)
 class ProjectRun:
-    """Runs tools through uv when it is given, otherwise through Poetry."""
+    """Runs tools through uv."""
 
-    uv: Uv | None = None
+    uv: Uv
 
     program: MultiProgram = field(init=False, default_factory=MultiProgram)
 
     def attach(self, program: ExternalProgram) -> ProjectRun:
-        wrapper = self.uv or Poetry()
-
         self.program.attach(
             ProjectProgram(
                 name=program.name,
-                command=wrapper.run(program.command),
+                command=self.uv.run(program.command),
                 tool=program.command,
-                project=self.uv.on if self.uv else None,
+                project=self.uv.on,
             )
         )
 

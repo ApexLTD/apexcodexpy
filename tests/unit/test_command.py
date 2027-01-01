@@ -4,9 +4,9 @@ from codex.infra.program import Command
 
 
 def test_iterates_name_then_arguments() -> None:
-    command = Command("poetry run").append("ruff check")
+    command = Command("uv run").append("ruff check")
 
-    assert list(command) == ["poetry", "run", "ruff", "check"]
+    assert list(command) == ["uv", "run", "ruff", "check"]
 
 
 def test_str_joins_everything() -> None:

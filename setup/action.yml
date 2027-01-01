@@ -7,7 +7,7 @@ inputs:
     required: false
     default: "3.13"
   codex:
-    description: Codex version; empty uses the version locked in uv.lock (else poetry.lock), else the latest
+    description: Codex version; empty uses the version locked in uv.lock, else the latest
     required: false
     default: ""
 
@@ -28,13 +28,9 @@ runs:
       env:
         CODEX_VERSION: ${{ inputs.codex }}
       run: |
-        if [ -f uv.lock ]; then
-          pip install "uv==0.14.0"
-        fi
+        pip install "uv==0.14.0"
         if [ -z "$CODEX_VERSION" ] && [ -f uv.lock ]; then
           # Only a version from an index: the project itself is listed as 0.0.0.
           CODEX_VERSION=$(python -c "import tomllib; print(next((p['version'] for p in tomllib.load(open('uv.lock', 'rb'))['package'] if p['name'] == 'apexcodexpy' and 'registry' in p['source']), ''))")
-        elif [ -z "$CODEX_VERSION" ] && [ -f poetry.lock ]; then
-          CODEX_VERSION=$(python -c "import tomllib; print(next((p['version'] for p in tomllib.load(open('poetry.lock', 'rb'))['package'] if p['name'] == 'apexcodexpy'), ''))")
         fi
         pip install "apexcodexpy${CODEX_VERSION:+==$CODEX_VERSION}"

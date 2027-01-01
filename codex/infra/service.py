@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING
 from codex.infra.claude_md import ClaudeMdBlock
 from codex.infra.git_attributes import GitAttributesRule
 from codex.infra.program import (
-    BoundedProgram,
     Command,
     Executable,
     ExternalProgram,
@@ -21,8 +20,6 @@ from codex.infra.smoke import SmokeTest
 from codex.infra.tools import (
     Deptry,
     MyPy,
-    Pip,
-    Poetry,
     ProjectRun,
     PyprojectFmt,
     Pytest,
@@ -188,59 +185,23 @@ class CodexTools:
         )
 
     @property
-    def uses_uv(self) -> bool:
-        return Uv.is_used_by(self.target)
-
-    @property
     def uv(self) -> Uv:
         return Uv(on=self.target, ai=self.ai)
 
     def lock(self) -> Executable:
-        if self.uses_uv:
-            return ExternalProgram(name="lock", command=self.uv.lock())
-
-        return ExternalProgram(
-            name="lock",
-            command=Poetry().lock().append("--no-ansi" if self.ai else None),
-        )
+        return ExternalProgram(name="lock", command=self.uv.lock())
 
     def update(self) -> Executable:
-        if self.uses_uv:
-            return (
-                SequentialProgram()
-                .attach(ExternalProgram(name="update", command=self.uv.upgrade()))
-                .attach(ExternalProgram(name="sync", command=self.uv.sync()))
-            )
-
-        return ExternalProgram(
-            name="update",
-            command=Poetry().update().append("--no-ansi" if self.ai else None),
+        return (
+            SequentialProgram()
+            .attach(ExternalProgram(name="update", command=self.uv.upgrade()))
+            .attach(ExternalProgram(name="sync", command=self.uv.sync()))
         )
 
     def install(self) -> Executable:
-        if self.uses_uv:
-            return ExternalProgram(name="dependencies", command=self.uv.install())
-
-        return (
-            SequentialProgram()
-            .attach(
-                ExternalProgram(
-                    name="tools",
-                    command=Pip().install("pip", "poetry"),
-                )
-            )
-            .attach(
-                ExternalProgram(
-                    name="dependencies",
-                    command=Poetry().install().append("--no-ansi" if self.ai else None),
-                )
-            )
-        )
+        return ExternalProgram(name="dependencies", command=self.uv.install())
 
     def _run(self, *, check: bool = False) -> ProjectRun:
-        if not self.uses_uv:
-            return ProjectRun()
-
         run = ProjectRun(self.uv)
 
         if check:
@@ -254,17 +215,7 @@ class CodexTools:
     def lint(self) -> Executable:
         run = self._run(check=True)
 
-        if self.uses_uv:
-            run.program.attach(ExternalProgram(name="uv", command=self.uv.lint()))
-        else:
-            run.attach(
-                ExternalProgram(
-                    name="poetry",
-                    command=Poetry()
-                    .lint(self.target)
-                    .append("--no-ansi" if self.ai else None),
-                )
-            )
+        run.program.attach(ExternalProgram(name="uv", command=self.uv.lint()))
 
         return (
             run.attach(
@@ -314,6 +265,11 @@ class CodexTools:
         return (
             MultiProgram()
             .attach(PyProjectToml().sync(self.target))
+            # `uv run` works without a lock; this step then fails and says so.
+            .attach(
+                ExternalProgram(name="uv", command=self.uv.lint()),
+                when=not self.target.joinpath("uv.lock").is_file(),
+            )
             .attach(
                 self._run()
                 .attach(
@@ -376,7 +332,7 @@ class CodexTools:
         )
 
     def integration(self) -> Executable:
-        return self._export().attach(
+        return self.uv.export().attach(
             self._run(check=True).attach(
                 ExternalProgram(
                     name="test",
@@ -390,7 +346,7 @@ class CodexTools:
         )
 
     def build(self, tag: str) -> Executable:
-        return self._export().attach(
+        return self.uv.export().attach(
             LazyExecutable(
                 lambda: ExternalProgram(
                     name="build",
@@ -407,12 +363,6 @@ class CodexTools:
                 name="build",
             )
         )
-
-    def _export(self) -> BoundedProgram:
-        if self.uses_uv:
-            return self.uv.export()
-
-        return Poetry().export(self.target, ai=self.ai)
 
     def smoke(self, tag: str) -> Executable:
         return SmokeTest(image=tag.lower(), target=self.target).program()
